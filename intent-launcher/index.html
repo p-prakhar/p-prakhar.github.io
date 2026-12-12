@@ -180,6 +180,7 @@ html.loading { overflow: hidden; }
 .hero-foot { margin-top: 36px; display: grid; gap: 28px; justify-items: start; }
 .hero-foot .lede { max-width: 30ch; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+#tester-download { scroll-margin-top: 84px; }
 .hero-price { font-size: 14px; color: var(--quiet); }
 .hero-cta .pill, .end .pill { min-height: 54px; padding: 0 28px; font-size: 16px; }
 .hero.spinning { cursor: grabbing; user-select: none; }
@@ -518,6 +519,10 @@ footer { border-top: 1px solid var(--line); }
     <div class="hero-cta rise">
       <a class="pill soon" data-get><i class="soon-dot" aria-hidden="true"></i>Launching soon</a>
       <span class="hero-price" data-get-note data-live="Free home screen. Pro from ₹20 a month.">On Google Play soon. Free home screen, Pro from ₹20 a month.</span>
+    </div>
+    <div class="hero-cta" id="tester-download">
+      <a class="pill ghost" href="https://github.com/p-prakhar/HomeLauncher/releases/latest" aria-describedby="tester-download-note">Download tester APK</a>
+      <span class="hero-price" id="tester-download-note">Sign in with a GitHub account that has repository access. Under Assets, choose the APK named IntentLauncher followed by the build number.</span>
     </div>
   </div>
   <div class="cue" aria-hidden="true"><i></i>Scroll</div>
