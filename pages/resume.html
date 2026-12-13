@@ -71,7 +71,8 @@ permalink: /resume/
       {
         "id": {{ project_id | jsonify }},
         "title": {{ project.title | jsonify }},
-        "tools": {{ project.tools | jsonify }},\n        "description": {{ project.description | jsonify }},
+        "tools": {{ project.tools | jsonify }},
+        "description": {{ project.description | jsonify }},
         "url": {{ destination | jsonify }}
       }{% unless forloop.last %},{% endunless %}
     {% endfor %}
