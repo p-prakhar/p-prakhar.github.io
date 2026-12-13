@@ -54,12 +54,13 @@ class DesignContractTest < Minitest::Test
     refute_match HEAVY_REFERENCES, shell
   end
 
-  def test_mobile_navigation_has_four_visible_destinations
+  def test_mobile_navigation_has_five_visible_destinations
     header = read_site_file("_includes", "header.html")
 
     {
       "Writing" => "/writing/",
-      "Now" => "/now/",
+      "Updates" => "/now/",
+      "Résumé" => "/resume/",
       "Work" => "/work/",
       "About" => "/about/"
     }.each do |label, path|
@@ -126,7 +127,7 @@ class DesignContractTest < Minitest::Test
     [
       components[/\.project-row h3 a\s*\{[^}]*\}/m],
       components[/\.article-row h3 a\s*\{[^}]*\}/m],
-      content[/\.now-card h3 a,\n\.current-update h2 a\s*\{[^}]*\}/m]
+      content[/\.bulletin-story h3 a,\n\.dispatch h2 a\s*\{[^}]*\}/m]
     ].each do |rule|
       refute_nil rule
       assert_match(/text-decoration:\s*underline/, rule)

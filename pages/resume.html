@@ -1,0 +1,82 @@
+---
+layout: default
+section: resume
+title: "Prakhar Pandey | Résumé"
+description: "Choose a focus, preview the résumé and download a PDF."
+permalink: /resume/
+---
+<div class="shell-width resume" data-resume>
+  <header class="resume-title">
+    <h1>Résumé <em>press</em></h1>
+    <p>Choose what to include in my résumé. The preview and PDF are made in your browser.</p>
+  </header>
+  <noscript>For a printable version without JavaScript, open <a href="{{ '/work/' | relative_url }}">my work history</a>.</noscript>
+  <p data-failure hidden>Couldn’t prepare the PDF. <a href="{{ '/work/' | relative_url }}">Print the full work history instead.</a></p>
+  {% assign projects = site.projects | sort: "order" %}
+  <div class="press-room" hidden>
+    <form class="press-panel">
+      <label class="press-heading" for="focus">Focus</label>
+      <select name="focus" id="focus">
+        <option value="systems">Systems engineering</option>
+        <option value="research">Research &amp; ML</option>
+        <option value="apps">Product engineering</option>
+        <option value="full">Full history</option>
+      </select>
+      <fieldset>
+        <legend class="press-heading">Sections</legend>
+        {% assign groups = "Experience,Open source,Skills,Education,Honors,Leadership,Coursework" | split: "," %}
+        {% for group in groups %}
+          <label><input type="checkbox" name="section" value="{{ group }}">{{ group }}</label>
+        {% endfor %}
+      </fieldset>
+      <details>
+        <summary>Projects <span data-picked></span></summary>
+        {% for project in projects %}
+          {% assign project_id = project.path | split: "/" | last | remove: ".md" %}
+          <label><input type="checkbox" name="project" value="{{ project_id | escape }}">{{ project.title | escape }}</label>
+        {% endfor %}
+      </details>
+      <div class="press-panel-end">
+        <button class="print-all" type="reset">Reset</button>
+        <a href="{{ '/work/' | relative_url }}">View all work</a>
+      </div>
+    </form>
+    <section class="proof" aria-label="Résumé preview">
+      <div class="proof-bar">
+        <span data-count role="status"></span>
+        <button class="print-all" data-zoom aria-pressed="false" type="button">Zoom in</button>
+        <a class="button" data-pdf download="Prakhar-Pandey.pdf">Download PDF <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="proof-scroll" tabindex="0" role="region" aria-label="A4 pages">
+        <div class="proof-pages"></div>
+      </div>
+    </section>
+  </div>
+</div>
+{% capture resume_data %}
+{
+  "author": {{ site.author | jsonify }},
+  "location": {{ site.data.profile.location | jsonify }},
+  "experience": {{ site.data.experience | jsonify }},
+  "contributions": {{ site.data.open_source | jsonify }},
+  "skills": {{ site.data.skills | jsonify }},
+  "education": {{ site.data.education | jsonify }},
+  "honors": {{ site.data.honors | jsonify }},
+  "leadership": {{ site.data.leadership | jsonify }},
+  "projects": [
+    {% for project in projects %}
+      {% assign project_id = project.path | split: "/" | last | remove: ".md" %}
+      {% assign destination = project.url | absolute_url %}
+      {% unless project.case_study %}{% assign destination = project.external_url | default: project.repository_url | default: destination %}{% endunless %}
+      {
+        "id": {{ project_id | jsonify }},
+        "title": {{ project.title | jsonify }},
+        "description": {{ project.description | jsonify }},
+        "url": {{ destination | jsonify }}
+      }{% unless forloop.last %},{% endunless %}
+    {% endfor %}
+  ]
+}
+{% endcapture %}
+<script type="application/json" id="resume-data">{{ resume_data | replace: '<', '\u003c' }}</script>
+<script src="{{ '/assets/js/resume.js' | relative_url }}?v={{ site.asset_version }}" defer></script>

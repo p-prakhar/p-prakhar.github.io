@@ -1,5 +1,5 @@
 ---
-title: Building Intent launcher
+title: Building Intent Launcher
 date: 2026-12-02
 location: ''
 reading: ''
@@ -8,4 +8,5 @@ published: true
 timeline_kind: update
 ---
 
-**Starting working on some money and time management utilities of my own. Made the app for my usecase, but I believe now it can provide some value for others, so may add to playstore :)**
+I built an Android home screen to help me keep track of my time and money.
+I’m considering putting it on the Play Store so others can use it too.

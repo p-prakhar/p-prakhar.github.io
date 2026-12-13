@@ -2,15 +2,15 @@
 layout: page
 section: work
 title: "Work"
-eyebrow: "Selected history"
+
 description: >-
-  Storage systems, open-source contributions, projects, and the path that led
-  me here.
+  I work on the path data takes from an application to disk. Most days that means C++, Linux and a profiler.
 permalink: /work/
 ---
 
 <div class="work-actions">
-  <button class="button button--quiet" type="button" data-print hidden>Print or save as PDF</button>
+  <a class="button" href="{{ '/resume/' | relative_url }}">Build a résumé <span aria-hidden="true">→</span></a>
+  <button class="print-all" type="button" data-print hidden>Print full history</button>
 </div>
 
 <nav class="work-nav" aria-label="Work page sections">
@@ -69,7 +69,8 @@ permalink: /work/
 {% assign ordered_projects = site.projects | sort: "order" %}
 <section id="projects" class="work-section">
   <div class="section-heading"><h2>Projects</h2></div>
-  <div class="project-list">
+  {% include filters.html group="projects" options="all=All,systems=Systems,research=Research,apps=Apps & design" %}
+  <div class="project-list" data-items="projects">
     {% for project in ordered_projects %}
       {% include project-row.html project=project index=forloop.index %}
     {% endfor %}

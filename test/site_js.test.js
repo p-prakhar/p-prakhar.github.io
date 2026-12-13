@@ -58,3 +58,41 @@ test("the dateline names the edition after the theme", () => {
   assert.equal(editionName("light"), "Morning edition");
   assert.equal(editionName("dark"), "Night edition");
 });
+
+const press = require("../assets/js/resume.js");
+const sample = {
+  author: {name:"Test Person", email:"person@example.org", github:"sample", linkedin:"sample"},
+  location:"City", experience:[], education:{schools:[], coursework:["Mathematics"]},
+  leadership:[], honors:[], skills:[],
+  contributions:[{name:"library", url:"https://example.org", summary:"An upstream fix.", links:[]}],
+  projects:[{id:"xv6", title:"Threads (x86)", description:"A small kernel.", url:"https://example.org/code"}],
+};
+
+test("résumé presets retain open source, selected projects and valid PDF offsets", () => {
+  const sheets = press.layout(sample, press.defaults(sample, "systems"));
+  assert.equal(sheets.length, 1);
+  const pdf = press.pdf(sheets);
+  assert.match(pdf, /OPEN SOURCE/);
+  assert.ok(pdf.includes("Threads \\050x86\\051"));
+  assert.match(pdf, /\/Subtype \/Link/);
+  const start = Number(pdf.match(/startxref\n(\d+)/)[1]);
+  assert.equal(pdf.slice(start, start + 4), "xref");
+  for (const [index, entry] of [...pdf.matchAll(/^(\d{10}) 00000 n /gm)].entries()) {
+    assert.ok(pdf.slice(Number(entry[1])).startsWith((index + 1) + " 0 obj"));
+  }
+});
+
+test("custom selections exclude unchecked content and keep long entries on the page", () => {
+  const data = {...sample, projects:Array.from({length:60}, (_,i) => ({
+    id:String(i), title:"Research " + i, description:"longword".repeat(60)
+  }))};
+  const choice = press.defaults(data, "full");
+  choice.sections = [];
+  choice.projects.pop();
+  const sheets = press.layout(data, choice);
+  assert.ok(sheets.length > 1);
+  const lines = sheets.flat().filter(row => row.text);
+  assert.equal(lines.filter(row => row.text.startsWith("Research ")).length, 59);
+  assert.ok(!lines.some(row => row.text === "OPEN SOURCE" || row.text === "Research 59"));
+  assert.ok(lines.every(row => row.y < press.height - 30 && row.x + row.w < press.width - 30));
+});

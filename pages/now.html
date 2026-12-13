@@ -1,10 +1,9 @@
 ---
 layout: page
 section: now
-title: "Now"
-eyebrow: "Short updates"
+title: "What I’m up to"
 description: >-
-  What I am working on, noticing, reading, and carrying home from the road.
+  My latest note from Bengaluru, followed by a timeline of projects, writing and milestones.
 permalink: /now/
 ---
 
@@ -23,30 +22,33 @@ permalink: /now/
 {% endfor %}{% endcapture %}
 {% assign timeline_keys = timeline_keys | strip | newline_to_br | strip_newlines | split: "<br />" | sort | reverse %}
 
-{% if current %}
-  <section class="current-update" aria-labelledby="current-update-title">
-    <p class="eyebrow"><span class="now-dot" aria-hidden="true"></span>Latest</p>
-    <div>
-    <h2 id="current-update-title">
-      <a href="{{ current.url | relative_url }}">{{ current.title }}</a>
-    </h2>
-    <p class="post-meta">
-      <time datetime="{{ current.date | date_to_xmlschema }}">{{ current.date | date: "%-d %B %Y" }}</time>
-      {% if current.location %}
-        <span aria-hidden="true">·</span>
-        <span>{{ current.location }}</span>
-      {% endif %}
-    </p>
-    <div>{{ current.content }}</div>
-    </div>
-  </section>
-{% endif %}
+<section class="today" aria-label="Current focus">
+  {% if current %}
+    <article class="dispatch" data-scene>
+      {% include plate.html item=current %}
+      <div>
+        <p class="post-meta"><time datetime="{{ current.date | date_to_xmlschema }}">{{ current.date | date: "%-d %B %Y" }}</time>
+        {% if current.location and current.location != "" %} · {{ current.location | escape }}{% endif %}</p>
+        <h2><a href="{{ current.url | relative_url }}">{{ current.title }}</a></h2>
+        {{ current.content }}
+        {% if current.reading and current.reading != "" %}<p>Reading <em>{{ current.reading | escape }}</em></p>{% endif %}
+        {% if current.path contains 'building-intent-launcher' %}{% include intent-note.html %}{% endif %}
+      </div>
+    </article>
+  {% endif %}
+  <aside class="day-job">
+    <h2>At work</h2>
+    <p>I work on Nutanix’s distributed storage engine, tracking down where a read or write spends its time.</p>
+    <a class="text-link" href="{{ '/work/#experience' | relative_url }}">Work history →</a>
+  </aside>
+</section>
 
 <section class="section" aria-labelledby="all-updates-title">
   <div class="section-heading">
-    <h2 id="all-updates-title">Timeline</h2>
+    <h2 id="all-updates-title">Earlier news</h2>
   </div>
-  <div class="now-list">
+  {% include filters.html group="news" options="all=All,update=Notes,writing=Writing,milestone=Milestones" %}
+  <div class="now-list" data-items="news">
     {% for key in timeline_keys %}
       {% assign parts = key | strip | split: "|" %}
       {% assign position = parts[2] | plus: 0 %}
@@ -55,7 +57,8 @@ permalink: /now/
         {% when "p" %}{% assign event = site.posts[position] %}
         {% else %}{% assign event = updates[position] %}
       {% endcase %}
-      <article class="now-entry{% if event.timeline_kind == "update" %} now-entry--update{% endif %}">
+      <article class="now-entry" data-scene data-kind="{{ event.timeline_kind | default: 'update' }}">
+        {% include plate.html item=event %}
         <time datetime="{{ event.date | date_to_xmlschema }}">
           {% if event.display_date %}{{ event.display_date }}{% else %}{{ event.date | date: "%b %Y" }}{% endif %}
         </time>

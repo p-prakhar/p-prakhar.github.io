@@ -2,6 +2,7 @@
   Only categories that have posts get a filter, each with its count, so the
   row never offers a choice that leads to an empty list.
 {% endcomment %}
+{% assign filter_total = 0 %}
 {% assign categories = "tech:Tech,travel:Travel,life:Life,essay:Essays" | split: "," %}
 {% capture filter_buttons %}{% for pair in categories %}{% assign parts = pair | split: ":" %}{% assign in_category = site.posts | where: "category", parts[0] %}{% if in_category.size > 0 %}
   <li>

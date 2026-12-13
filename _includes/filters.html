@@ -1,0 +1,8 @@
+{% assign options = include.options | split: "," %}
+<div class="press-filters" data-filters="{{ include.group }}" role="group" aria-label="Filter {{ include.group }}" hidden>
+  {% for option in options %}
+    {% assign choice = option | split: "=" %}
+    <button class="filter-button" type="button" data-choice="{{ choice[0] }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ choice[1] | escape }} <span class="filter-count"></span></button>
+  {% endfor %}
+  <span class="visually-hidden" role="status"></span>
+</div>

@@ -1,17 +1,18 @@
 ---
 layout: page
 section: about
-title: "About"
-eyebrow: "A little context"
+title: "About me"
 description: "Systems engineer, curious traveller, occasional pianist."
 permalink: /about/
 ---
+
+<img class="portrait" alt="Prakhar Pandey" src="{{ '/assets/img/dp.jpeg' | relative_url }}" width="240" height="280">
 
 I am Prakhar, a systems engineer in Bengaluru. I work on Nutanix's distributed
 storage engine, close to C++, Linux, NVMe, performance profiles, and the
 uncomfortably interesting failures that appear where software meets hardware.
 
-Before that, I studied Computer Science at IIT Guwahati. My bachelor's thesis
+Before that, I studied Computer Science at IIT Guwahati. My [bachelor’s thesis](/projects/bachelors-thesis/)
 explored lazy random walks on monotone subsets of hypercubes; course projects
 took me through operating systems, compilers, shells, machine learning, and a
 brief detour into blockchains.

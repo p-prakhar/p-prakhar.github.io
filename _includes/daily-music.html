@@ -2,19 +2,25 @@
 {% if tracks and tracks.size > 0 %}
   {% assign fallback = tracks | first %}
   <aside class="daily-music" data-music-pick aria-labelledby="daily-music-title">
-    <span class="daily-music__note" aria-hidden="true">♪</span>
+    <svg class="record" viewBox="0 0 60 60" width="54" height="54" aria-hidden="true">
+      <circle cx="30" cy="30" r="29" fill="var(--text)"/>
+      <g fill="none" stroke="var(--background)" stroke-width=".6" opacity=".5">
+        {% for radius in (6..12) %}<circle cx="30" cy="30" r="{{ radius | times: 2 }}"/>{% endfor %}
+      </g>
+      <path fill="var(--background)" opacity=".32" d="M30 30 8 13Q14 6 21 4ZM30 30 52 47Q46 54 39 56Z"/>
+      <circle cx="30" cy="30" r="10" fill="var(--accent)"/>
+      <circle cx="30" cy="30" r="2.5" fill="var(--background)"/>
+    </svg>
     <div>
-      <p class="daily-music__label" id="daily-music-title">From the current favourites</p>
+      <p class="daily-music__label" id="daily-music-title">Today’s record</p>
       <p class="daily-music__track">
         {% if fallback.url %}
           <a href="{{ fallback.url }}" data-music-link rel="noopener noreferrer">
             <span data-music-title>{{ fallback.title }}</span>
-            <span aria-hidden="true"> — </span>
             <span data-music-artist>{{ fallback.artist }}</span>
           </a>
         {% else %}
           <span data-music-title>{{ fallback.title }}</span>
-          <span aria-hidden="true"> — </span>
           <span data-music-artist>{{ fallback.artist }}</span>
         {% endif %}
       </p>

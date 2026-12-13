@@ -1,0 +1,50 @@
+.plate { width: 100%; height: auto; color: var(--text); pointer-events: none; }
+.plate .ink { fill: var(--accent); stroke: var(--accent); }
+.plate .red { stroke: var(--accent); }
+.plate .paper { fill: var(--background); }
+.plate .rays, .plate .cluster, .plate .stamp, .plate .clapper {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.plate .clapper { transform-origin: bottom left; }
+.plate .delay-1 { --offset: 115ms; }
+.plate .delay-2 { --offset: 230ms; }
+@media (prefers-reduced-motion: no-preference) {
+  // An invisible clock ends the replay after the longest part has finished.
+  .printing .plate { animation: plate-time 1520ms linear; }
+  .printing .draw { stroke-dasharray: 1; animation: trace 1050ms var(--ease-out) both; }
+  .printing .layer { animation: layer 880ms var(--ease-out) var(--offset, 0ms) both; }
+  .printing .walker { animation: walk 1200ms ease-in-out both; }
+  .printing .rays { animation: rays 580ms var(--ease-out) 540ms both; }
+  .printing .stamp { animation: stamp 540ms var(--ease-out) 300ms both; }
+  .printing .clapper { animation: clap 690ms var(--ease-out); }
+  .printing .exchange { animation: exchange 1300ms ease-in-out; }
+  .printing .scan { animation: scan 1300ms ease-in-out; }
+  .printing .cluster { animation: group-points 950ms var(--ease-out) var(--offset,0ms) both; }
+  .printing .blink { animation: blink 480ms steps(2,end) 3; }
+}
+@keyframes plate-time { from { opacity: .999; } to { opacity: 1; } }
+@keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes layer { 0%, 100% { transform: none; } 32% { transform: translateY(-8px); } }
+@keyframes walk {
+  0% { transform: translate(-96px,47px); }
+  20% { transform: translate(-96px,0); }
+  40% { transform: translate(-47px,26px); }
+  60% { transform: translate(-47px,72px); }
+  80% { transform: translate(0,47px); }
+}
+@keyframes rays { from { opacity: 0; transform: scale(.76); } }
+@keyframes stamp { from { opacity: .2; transform: scale(1.16) rotate(14deg); } 68% { transform: scale(.96); } }
+@keyframes clap { 44% { transform: rotate(-10deg); } 76% { transform: none; } 84% { transform: rotate(-2deg); } }
+@keyframes exchange {
+  25% { transform: translate(31px,12px); }
+  50% { transform: translate(59px,17px); }
+  75% { transform: translate(31px,12px); }
+}
+@keyframes scan { 30% { transform: translateX(73px); } 70% { transform: translateX(-51px); } }
+@keyframes group-points { from { transform: scale(1.85) rotate(60deg); } }
+@keyframes blink { 50% { opacity: .1; } }
+@media print {
+  .plate, .press-filters, .cover figcaption { display: none !important; }
+  .page-shell--work .project-list .project-row[hidden] { display: block !important; }
+}

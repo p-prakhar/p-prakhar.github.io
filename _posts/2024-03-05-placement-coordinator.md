@@ -7,7 +7,7 @@ timeline_sort: "2024-03-05"
 tags:
   - campus
   - placements
-description: A blog post about the role of a Placement Coordinator in IITs and the responsibilities that come with it. Intended for specific audience only.
+description: Who runs placements at an IIT, how coordinators are selected and what the year looks like.
 date: 2024-03-05
 published: true
 ---

@@ -3,6 +3,7 @@ layout: default
 ---
 <article class="page shell-width">
   <header class="page-intro">
+    {% if page.collection == "projects" %}{% include plate.html item=page %}{% endif %}
     {% if page.eyebrow %}<p class="eyebrow">{{ page.eyebrow }}</p>{% endif %}
     <h1>{{ page.title }}</h1>
     {% if page.description %}<p class="page-intro__description">{{ page.description }}</p>{% endif %}
