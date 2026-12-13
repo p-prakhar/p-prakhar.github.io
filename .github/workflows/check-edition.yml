@@ -1,0 +1,30 @@
+name: Check personal site
+on:
+  pull_request:
+    branches: [jekyll]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+      - name: Run content and browser-script tests
+        run: |
+          bundle exec ruby -Itest -e 'Dir["test/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+          node --test test/*.js test/*.mjs
+      - name: Build and check the published templates
+        env:
+          JEKYLL_ENV: production
+        run: |
+          bundle exec jekyll build --strict_front_matter --safe --trace
+          node test/check_edition.cjs

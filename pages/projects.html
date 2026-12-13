@@ -1,10 +1,14 @@
 ---
 layout: page
 section: work
-title: "Projects have moved"
-eyebrow: "A shorter path"
-description: "Projects now live in context beside experience, open source, and skills."
+title: "Projects"
+description: "Experiments in systems, research and software design."
 permalink: /projects/
 ---
-
-[Browse all projects on the Work page →]({{ '/work/#projects' | relative_url }})
+{% assign ordered_projects = site.projects | sort: "order" %}
+{% include filters.html group="projects" options="all=All,systems=Systems,research=Research,apps=Apps & design" %}
+<div class="project-list" data-items="projects">
+  {% for project in ordered_projects %}
+    {% include project-row.html project=project index=forloop.index %}
+  {% endfor %}
+</div>

@@ -117,7 +117,7 @@
 
 .site-main {
   min-height: 60vh;
-  padding-block: clamp(2.75rem, 8vw, 6rem) clamp(4rem, 10vw, 7rem);
+  padding-block: clamp(2rem, 4.5vw, 3.9rem) clamp(4rem, 10vw, 7rem);
 }
 
 .home,
@@ -131,8 +131,8 @@
 
 .page-intro,
 .post-header {
-  max-width: 44rem;
-  margin-bottom: clamp(2.25rem, 6vw, 4rem);
+  max-width: 100%;
+  margin-bottom: clamp(1.5rem, 3vw, 2.75rem);
 }
 
 .page-intro h1,

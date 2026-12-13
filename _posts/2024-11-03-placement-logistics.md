@@ -7,7 +7,7 @@ timeline_sort: "2024-11-03"
 tags:
   - campus
   - placements
-description: A blog post to help coordinators prep for the logistics side of the endgame
+description: From airport pickups to interview rooms, a checklist for hosting a recruiter on campus.
 date: 2024-11-03
 published: true
 ---

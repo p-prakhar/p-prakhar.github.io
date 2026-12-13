@@ -8,6 +8,7 @@ section: writing
 <div class="reading-progress" aria-hidden="true"></div>
 <article class="post">
   <header class="post-header">
+    {% include plate.html item=page %}
     <p class="post-meta">
       {% if page.category %}<span>{{ page.category | capitalize }}</span><span aria-hidden="true">·</span>{% endif %}
       <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%-d %B %Y" }}</time>

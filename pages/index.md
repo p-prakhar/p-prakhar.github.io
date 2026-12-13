@@ -1,4 +1,5 @@
 ---
 layout: home
+section: home
 permalink: /
 ---

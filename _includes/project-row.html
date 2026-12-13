@@ -18,7 +18,10 @@
   {% assign project_print_link = "Case study" %}
 {% endif %}
 {% assign project_number = include.index | default: project.order %}
-<article class="project-row">
+{% assign project_key = project.path | split: "/" | last | remove: ".md" %}
+{% assign domain = site.data.project_groups[project_key] | default: "other" %}
+<article class="project-row" data-scene data-kind="{{ domain }}">
+  {% include plate.html item=project %}
   {% if project.image %}
     <img class="project-row__image" src="{{ project.image | relative_url }}" alt="" loading="lazy">
   {% endif %}

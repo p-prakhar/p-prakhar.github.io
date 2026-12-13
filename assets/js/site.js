@@ -143,7 +143,13 @@ function initDailyMusic() {
   const track = tracks[index];
   const title = root.querySelector("[data-music-title]");
   const artist = root.querySelector("[data-music-artist]");
-  const link = root.querySelector("[data-music-link]");
+  let link = root.querySelector("[data-music-link]");
+  if (!link && track.url) {
+    const row = root.querySelector(".daily-music__track");
+    link = document.createElement("a");
+    link.append(...row.childNodes);
+    row.append(link);
+  }
   if (title) title.textContent = track.title;
   if (artist) artist.textContent = track.artist;
   if (link) {
@@ -161,6 +167,8 @@ function initStarNotes() {
     button.addEventListener("click", () => {
       const connected = button.classList.toggle("is-connected");
       button.setAttribute("aria-pressed", String(connected));
+      const hint = document.querySelector("[data-star-hint]");
+      if (hint) hint.textContent = connected ? "A note in the sky" : "Connect the stars";
     });
   });
 }
@@ -240,9 +248,59 @@ function initPrintControls() {
   });
 }
 
+function initPressFilters() {
+  document.querySelectorAll("[data-filters]").forEach(group => {
+    const list = document.querySelector(`[data-items="${group.dataset.filters}"]`);
+    if (!list) return;
+    const items = [...list.children];
+    const filters = [...group.querySelectorAll("[data-choice]")];
+    const matches = (item, choice) => choice === "all" || item.dataset.kind === choice;
+    for (const button of filters) {
+      const choice = button.dataset.choice;
+      const count = items.filter(item => matches(item, choice)).length;
+      button.querySelector(".filter-count").textContent = count;
+      button.hidden = count === 0;
+      button.addEventListener("click", () => {
+        filters.forEach(other => other.setAttribute("aria-pressed", String(other === button)));
+        for (const item of items) item.hidden = !matches(item, choice);
+        group.querySelector("[role=status]").textContent = `${count} ${count === 1 ? "entry" : "entries"} shown`;
+      });
+    }
+    group.hidden = filters.filter(button => !button.hidden).length < 3;
+  });
+}
+
+function initEngravings() {
+  const scenes = document.querySelectorAll("[data-scene], .update-page, .post-header, .page-intro");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add("printing");
+      observer.unobserve(entry.target);
+    });
+  }, {threshold: .15});
+  for (const scene of scenes) {
+    if (!scene.querySelector(".plate")) continue;
+    observer.observe(scene);
+    scene.addEventListener("animationend", event => {
+      if (event.animationName === "plate-time") scene.classList.remove("printing");
+    });
+    function replay() {
+      if (!scene.classList.contains("printing")) scene.classList.add("printing");
+    }
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      scene.addEventListener("pointerenter", replay);
+    }
+    scene.addEventListener("focusin", replay);
+  }
+}
+
 function initSite() {
   [
     initThemeToggle,
+    initPressFilters,
+    initEngravings,
     initWritingFilters,
     initDailyMusic,
     initStarNotes,

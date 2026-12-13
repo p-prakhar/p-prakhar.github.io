@@ -9,5 +9,8 @@
     </main>
     {% include footer.html %}
     <script src="{{ '/assets/js/site.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
+    {% if page.layout == 'home' %}
+      <script src="{{ '/assets/js/score.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
+    {% endif %}
   </body>
 </html>
