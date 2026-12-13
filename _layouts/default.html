@@ -8,6 +8,9 @@
       {{ content }}
     </main>
     {% include footer.html %}
+    {% if page.layout == 'home' or page.section == 'about' or page.url == '/work/' or page.url == '/now/' %}
+      {% include postcards.html %}
+    {% endif %}
     <script src="{{ '/assets/js/site.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
     {% if page.layout == 'home' %}
       <script src="{{ '/assets/js/score.js' | relative_url }}?v={{ site.asset_version }}" defer></script>

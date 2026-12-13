@@ -26,10 +26,18 @@ concurrency:
   group: "pages"
   cancel-in-progress: false
 
+env:
+  VERIFY_PATHS: >-
+    index.html work/index.html about/index.html now/index.html resume/index.html
+    assets/css/style.css assets/js/site.js assets/js/score.js
+    assets/js/press-fonts.js assets/js/resume.js
+
 jobs:
   # Build job
   build:
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.fingerprint.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,6 +61,13 @@ jobs:
           JEKYLL_ENV=production bundle exec jekyll build --source $PWD --destination $PWD/_site --baseurl "${{ steps.pages.outputs.base_path }}" --strict_front_matter --safe --trace
         env:
           JEKYLL_ENV: production
+      - name: Fingerprint the built personal pages and assets
+        id: fingerprint
+        working-directory: _site
+        shell: bash
+        run: |
+          digest=$(cat $VERIFY_PATHS | sha256sum | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Upload artifact
         # Automatically uploads an artifact from the './_site' directory by default
         uses: actions/upload-pages-artifact@v3
@@ -68,3 +83,24 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify the public site against the build
+        shell: bash
+        timeout-minutes: 3
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        run: |
+          fetch_pages() {
+            for file in $VERIFY_PATHS; do
+              curl --compressed -fsSL --max-time 12 --retry 1 "${SITE_URL%/}/$file?build=$GITHUB_SHA-$1" || return 1
+            done
+          }
+          for attempt in 1 2 3 4; do
+            if digest=$(fetch_pages "$attempt" | sha256sum | cut -d' ' -f1) && [[ "$digest" == "$EXPECTED" ]]; then
+              echo "Verified $SITE_URL against the build ($digest) for $VERIFY_PATHS"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "::error::Public pages or assets differ from the build."
+          exit 1

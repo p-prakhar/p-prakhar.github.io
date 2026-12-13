@@ -296,6 +296,28 @@ function initEngravings() {
   }
 }
 
+function initPostcards() {
+  for (const trigger of document.querySelectorAll("[data-card]")) {
+    const card = document.getElementById(trigger.dataset.card);
+    if (!card?.showModal) continue;
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.setAttribute("aria-controls", card.id);
+    trigger.addEventListener("click", event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      card.showModal();
+    });
+  }
+  for (const card of document.querySelectorAll("dialog.postcard")) {
+    card.addEventListener("click", event => {
+      if (event.target !== card) return;
+      const rect = card.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) card.close();
+    });
+  }
+}
+
 function initSite() {
   [
     initThemeToggle,
@@ -305,6 +327,7 @@ function initSite() {
     initDailyMusic,
     initStarNotes,
     initPiano,
+    initPostcards,
     initPrintControls,
     initOwnerTools,
     initDateline,

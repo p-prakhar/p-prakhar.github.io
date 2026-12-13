@@ -36,7 +36,7 @@ permalink: /work/
       </div>
       <div>
         <h3>{{ job.role }}</h3>
-        <p><strong>{{ job.company }}</strong></p>
+        <p><strong>{% if job.company == 'Nutanix' %}<a class="memory" data-card="nutanix" href="{{ '/work/#open-source' | relative_url }}">Nutanix</a>{% else %}{{ job.company }}{% endif %}</strong></p>
         <p class="work-entry__summary">{{ job.summary }}</p>
         <ul>
           {% for highlight in job.highlights %}<li>{{ highlight }}</li>{% endfor %}
@@ -98,7 +98,7 @@ permalink: /work/
         <p class="work-entry__location">{{ school.location }}</p>
       </div>
       <div>
-        <h3>{{ school.institution }}</h3>
+        <h3>{% if school.institution contains 'Technology Guwahati' %}<a class="memory" data-card="iitg" href="{{ '/projects/bachelors-thesis/' | relative_url }}">{{ school.institution }}</a>{% else %}{{ school.institution }}{% endif %}</h3>
         <p>{{ school.degree }}</p>
         <p class="work-entry__summary">{{ school.result }}</p>
       </div>

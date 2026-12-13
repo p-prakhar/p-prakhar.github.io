@@ -72,7 +72,11 @@ test("résumé presets retain open source, selected projects and valid PDF offse
   const sheets = press.layout(sample, press.defaults(sample, "systems"));
   assert.equal(sheets.length, 1);
   const pdf = press.pdf(sheets);
-  assert.match(pdf, /OPEN SOURCE/);
+  assert.match(pdf, /Open Source/);
+  assert.equal(pdf.match(/\/FontFile2 /g).length,4);
+  assert.equal(pdf.match(/\/ToUnicode /g).length,4);
+  assert.equal(sheets[0][0].font,3);
+  assert.equal(sheets[0][0].x + sheets[0][0].w/2,press.width/2);
   assert.ok(pdf.includes("Threads \\050x86\\051"));
   assert.match(pdf, /\/Subtype \/Link/);
   const start = Number(pdf.match(/startxref\n(\d+)/)[1]);
@@ -93,6 +97,17 @@ test("custom selections exclude unchecked content and keep long entries on the p
   assert.ok(sheets.length > 1);
   const lines = sheets.flat().filter(row => row.text);
   assert.equal(lines.filter(row => row.text.startsWith("Research ")).length, 59);
-  assert.ok(!lines.some(row => row.text === "OPEN SOURCE" || row.text === "Research 59"));
+  assert.ok(!lines.some(row => row.text === "Open Source" || row.text === "Research 59"));
   assert.ok(lines.every(row => row.y < press.height - 30 && row.x + row.w < press.width - 30));
+});
+
+const {pianoMidi, whiteMidi, pitchName} = require("../assets/js/score.js");
+
+test("the two keyboard rows cover thirteen consecutive pitches with two natural gaps", () => {
+  const letters = "awsedftgyhujk";
+  assert.deepEqual([...letters].map(pianoMidi),Array.from({length:13},(_,i) => 60+i));
+  assert.deepEqual([..."WETYU"].map(key => pitchName(pianoMidi(key))),["C♯4","D♯4","F♯4","G♯4","A♯4"]);
+  assert.deepEqual([..."asdfghjk"].map(pianoMidi),Array.from({length:8},(_,i) => whiteMidi(7+i)));
+  for (const key of ["q","r","i","Tab","Escape","as",""]) assert.equal(pianoMidi(key),null);
+  assert.equal(noteFrequency(pianoMidi("h")),440);
 });

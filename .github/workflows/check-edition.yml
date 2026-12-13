@@ -28,3 +28,15 @@ jobs:
         run: |
           bundle exec jekyll build --strict_front_matter --safe --trace
           node test/check_edition.cjs
+      - name: Exercise the piano, postcards and PDF downloads in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/edition" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/edition/node_modules" node test/browser.cjs
+      - name: Save desktop and phone proofs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edition-proofs
+          path: proofs/*.png
+          retention-days: 2
+          if-no-files-found: ignore

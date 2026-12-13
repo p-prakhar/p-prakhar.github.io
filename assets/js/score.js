@@ -1,6 +1,18 @@
+"use strict";
+
+// One chromatic octave from middle C. Leave a gap over E–F and B–C.
+const pianoLetters = "awsedftgyhujk";
+const pianoMidi = letter => {
+  const semitone = pianoLetters.indexOf(letter.toLowerCase());
+  return semitone >= 0 && letter.length === 1 ? 60 + semitone : null;
+};
+const whiteMidi = i => 48 + [0,2,4,5,7,9,11][i % 7] + 12 * Math.floor(i/7);
+const pitchName = n => ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][n%12] + (Math.floor(n/12)-1);
+if (typeof module !== "undefined") module.exports = {pianoMidi, whiteMidi, pitchName};
+
 // The desk engraving is 1536 × 1024. Each pair marks the top and foot
 // of a white-key boundary, following the perspective of the drawing.
-(() => {
+if (typeof document !== "undefined") (() => {
   const cover = document.querySelector("[data-cover]");
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!cover || !Audio) return;
@@ -20,16 +32,55 @@
     [1252,716,1350,830],[1284,703,1382,813],[1316,690,1408,796],
     [1342,677,1434,778],
   ];
-  const scale = [0, 2, 4, 5, 7, 9, 11];
-  const midi = index => 48 + scale[index % 7] + 12 * Math.floor(index / 7);
-  const keys = boundaries.slice(1).map(([x,y,u,v], index) => {
-    const [a,b,c,d] = boundaries[index];
+  // Trace the black keys separately, above the whites in hit-test order.
+  const sharps = [
+    [282,857,317,852,262,925,218,927], [335,850,382,847,340,921,298,922],
+    [454,839,492,834,471,914,428,916], [516,833,549,829,548,910,505,912],
+    [571,826,604,823,624,905,582,907],
+    [663,817,698,812,751,897,709,899], [727,808,762,805,825,887,785,892],
+    [818,798,852,794,941,871,904,877], [887,789,920,783,1009,861,976,866],
+    [941,781,974,777,1066,850,1035,856],
+    [1021,772,1054,765,1151,831,1127,837], [1064,762,1099,755,1196,819,1171,825],
+    [1164,743,1195,737,1293,784,1272,791], [1199,735,1220,729,1324,773,1306,778],
+    [1223,728,1246,722,1351,761,1334,766]
+  ];
+  const keys = new Map();
+  function trace(note, points) {
     const key = document.createElementNS(keyboard.namespaceURI, "polygon");
-    key.setAttribute("points", [a,b,x,y,u,v,c,d].join(" "));
-    key.dataset.key = index;
-    keyboard.appendChild(key);
-    return key;
+    key.setAttribute("points", points.join(" "));
+    key.dataset.note = note;
+    keyboard.append(key);
+    keys.set(note, [key]);
+  }
+  boundaries.slice(1).forEach(([x,y,u,v], index) => {
+    const [a,b,c,d] = boundaries[index];
+    trace(whiteMidi(index), [a,b,x,y,u,v,c,d]);
   });
+  sharps.forEach((points, i) => trace(48 + 12*Math.floor(i/5) + [1,3,6,8,10][i%5], points));
+
+  const toggle = cover.querySelector(".key-hint");
+  const guide = cover.querySelector("#key-guide");
+  const strip = guide.querySelector(".manual-keys");
+  const crt = cover.querySelector(".crt");
+  const pitch = crt.querySelector("[data-pitch]");
+  const frequency = crt.querySelector("[data-hertz]");
+  let whites = 0;
+  for (const letter of pianoLetters) {
+    const note = pianoMidi(letter);
+    const key = document.createElement("button");
+    key.type = "button";
+    key.dataset.note = note;
+    key.textContent = letter.toUpperCase();
+    key.setAttribute("aria-label", pitchName(note).replace("♯", " sharp ") + ", " + key.textContent);
+    key.setAttribute("aria-keyshortcuts", letter);
+    if (pitchName(note).includes("♯")) {
+      key.className = "sharp";
+      key.style.left = (whites * 12.5) + "%";
+    } else whites++;
+    strip.append(key);
+    keys.get(note).push(key);
+  }
+  let screenTimer, phrase = "";
   let audio, output, sequence, frame;
   const timers = new Map();
 
@@ -43,8 +94,8 @@
   }
 
   // Slightly inharmonic overtones and a faster decay on higher partials.
-  function strike(index, time, destination, level) {
-    const hz = noteFrequency(midi(index));
+  function strike(note, time, destination, level) {
+    const hz = noteFrequency(note);
     for (const [ratio, gain, decay] of [[1,1,1.55], [2.002,.32,.65], [3.01,.12,.3]]) {
       const oscillator = audio.createOscillator();
       const envelope = audio.createGain();
@@ -58,11 +109,17 @@
     }
   }
 
-  function light(index) {
-    const key = keys[index];
-    clearTimeout(timers.get(key));
-    key.classList.add("struck");
-    timers.set(key, setTimeout(() => key.classList.remove("struck"), 185));
+  function light(note) {
+    for (const key of keys.get(note)) {
+      clearTimeout(timers.get(key));
+      key.classList.add("struck");
+      timers.set(key, setTimeout(() => key.classList.remove("struck"), 185));
+    }
+    pitch.textContent = pitchName(note);
+    frequency.textContent = Math.round(noteFrequency(note)) + " Hz";
+    crt.classList.add("lit");
+    clearTimeout(screenTimer);
+    screenTimer = setTimeout(() => crt.classList.remove("lit"), 950);
   }
 
   function stop() {
@@ -77,19 +134,29 @@
     label.textContent = "Play the illustration";
     elapsed.textContent = "0:16";
     bars.forEach(bar => bar.classList.remove("past"));
-    keys.forEach(key => key.classList.remove("struck"));
+    cover.querySelectorAll(".struck").forEach(key => key.classList.remove("struck"));
+    crt.classList.remove("lit");
   }
 
-  function perform(index) {
+  function perform(note) {
     stop();
     ready();
-    strike(index, audio.currentTime, output, .125);
-    light(index);
+    strike(note, audio.currentTime, output, .125);
+    light(note);
+    // First five digits of pi as scale degrees, starting on C.
+    phrase = (phrase + (pianoLetters[note - 60] || " ")).slice(-5);
+    if (phrase === "dafag") {
+      pitch.textContent = "π";
+      frequency.textContent = "3.14159265…";
+      clearTimeout(screenTimer);
+      screenTimer = setTimeout(() => crt.classList.remove("lit"), 2400);
+    }
   }
 
   // Eight bars, a new voicing for each edition. Audio runs on the
   // audio clock. Animation frames only synchronise the printed keys.
   function start() {
+    phrase = "";
     ready();
     const night = document.documentElement.dataset.theme === "dark";
     const roots = night ? [5,3,0,4,5,3,1,5] : [0,4,5,3,0,1,4,0];
@@ -102,11 +169,11 @@
       [root,root+4,root+7,root+9,root+4,root+7,root+9,root+7].forEach((index, eighth) => {
         if (measure === 7 && eighth > 3) return;
         const time = first + measure * 2 + eighth / 4;
-        strike(index, time, bus, eighth ? .046 : .085);
+        strike(whiteMidi(index), time, bus, eighth ? .046 : .085);
         events.push({ index, time });
         if (eighth === 0 || (eighth === 5 && measure !== 7)) {
           const lead = melody[measure] + (eighth ? 2 : 0);
-          strike(lead, time, bus, .09);
+          strike(whiteMidi(lead), time, bus, .09);
           events.push({ index: lead, time });
         }
       });
@@ -119,7 +186,7 @@
     function tick() {
       const position = Math.max(0, audio.currentTime - first);
       if (position >= 16) return stop();
-      while (events.length && events[0].time <= audio.currentTime) light(events.shift().index);
+      while (events.length && events[0].time <= audio.currentTime) light(whiteMidi(events.shift().index));
       const step = Math.floor(position * bars.length / 16);
       if (step !== last) {
         bars[step].classList.add("past");
@@ -141,22 +208,49 @@
   }
 
   button.hidden = false;
-  cover.querySelector(".key-hint").hidden = false;
+  cover.querySelector(".manual").hidden = false;
   button.addEventListener("click", () => play(sequence ? stop : start));
-  keyboard.addEventListener("pointerdown", event => {
-    if (event.target.dataset.key != null) play(() => perform(+event.target.dataset.key));
-  });
-  keyboard.addEventListener("pointerover", event => {
-    if (event.pointerType === "mouse" && event.buttons === 1 && event.target.dataset.key != null) {
-      play(() => perform(+event.target.dataset.key));
+  function showGuide(open) {
+    guide.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.querySelector("span").textContent = open ? "Hide piano" : "Play it yourself";
+  }
+  toggle.addEventListener("click", () => showGuide(guide.hidden));
+  // Track fingers separately so chords and glissandi both work on touch screens.
+  for (const surface of [keyboard, strip]) {
+    const contacts = new Map();
+    function hit(event, key) {
+      const note = key?.dataset.note;
+      if (note && note !== contacts.get(event.pointerId)) play(() => perform(+note));
+      contacts.set(event.pointerId, note);
     }
+    surface.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || !event.target.dataset.note) return;
+      event.preventDefault();
+      if (!cover.contains(document.activeElement)) toggle.focus({preventScroll:true});
+      surface.setPointerCapture(event.pointerId);
+      hit(event, event.target);
+    });
+    surface.addEventListener("pointermove", event => {
+      if (!contacts.has(event.pointerId)) return;
+      const key = document.elementFromPoint(event.clientX, event.clientY);
+      hit(event, surface.contains(key) ? key : null);
+    });
+    surface.addEventListener("lostpointercapture", event => contacts.delete(event.pointerId));
+  }
+  strip.addEventListener("click", event => {
+    if (event.detail === 0 && event.target.dataset.note) play(() => perform(+event.target.dataset.note));
   });
-  // Single-letter shortcuts only operate with focus inside the instrument.
+  // Single-character shortcuts are local to the instrument.
   cover.addEventListener("keydown", event => {
-    if (event.key === "Escape") stop();
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    const key = "asdfghjk".indexOf(event.key.toLowerCase());
-    if (key >= 0) play(() => perform(key + 7));
+    if (event.key === "Escape") {
+      stop();
+      if (!guide.hidden) { showGuide(false); toggle.focus(); }
+      return;
+    }
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    const note = pianoMidi(event.key);
+    if (note !== null) play(() => perform(note));
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   window.addEventListener("pagehide", stop);
