@@ -1,0 +1,78 @@
+// Names are ordinary destination links until the native dialog is ready.
+.memory {
+  color: var(--text);
+  text-decoration: underline dotted var(--accent) 1.5px;
+  text-underline-offset: .18em;
+}
+.memory[aria-haspopup]::after {
+  content: "✳";
+  font: .55em/1 var(--font-sans);
+  color: var(--accent);
+  display: inline-block;
+  margin-left: .14em;
+  vertical-align: super;
+  transition: transform var(--dur) var(--ease-out);
+}
+.memory:hover, .memory:focus-visible { color: var(--accent); }
+.postcard {
+  width: min(31rem, 92vw);
+  max-width: none;
+  max-height: 90vh;
+  max-height: 90dvh;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  background: var(--surface);
+  padding: .35rem clamp(1.1rem,4vw,1.85rem) 1.7rem;
+  box-shadow: 0 14px 80px #16120f44;
+  font: 1.1rem/1.45 var(--font-serif);
+}
+.postcard:not([open]) { display: none; }
+.postcard::backdrop { background: rgba(18,15,11,.54); }
+.postcard form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: var(--rule-double);
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: .1em;
+  font: 650 .74rem var(--font-sans);
+}
+.postcard button {
+  padding: 0;
+  margin-right: -.6rem;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  cursor: pointer;
+  background: none;
+  color: var(--text);
+  font: 1.8rem/1 var(--font-serif);
+}
+.postcard button:hover { color: var(--accent); }
+.postcard h2 { font-size: clamp(1.6rem, 6vw, 2rem); font-weight: 620; letter-spacing: -.025em; }
+.postcard h2, .postcard p { margin-bottom: .65rem; }
+.postcard a { font-size: 1rem; font-weight: 570; }
+.postcard-art { display: block; width: 100%; margin: 1rem 0 1.25rem; border-bottom: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  .memory:hover::after, .memory:focus-visible::after { transform: rotate(90deg) scale(1.25); }
+  .postcard[open] { animation: post-in 275ms var(--ease-out); }
+  .postcard[open] .boat { animation: crossing 4.8s var(--ease-in-out) both; }
+  .postcard[open] .sunset { animation: river-rise 2.5s var(--ease-out); }
+  .postcard[open] .ripples { animation: ripple 1.2s ease-in-out 3 alternate; }
+  .postcard[open] .walk { stroke-dasharray: 1; animation: pencil 3s steps(7,end) both; }
+  .postcard[open] .packet { stroke-dasharray: .055 1; animation: packet 1.6s ease-in-out both; }
+  .postcard[open] .ack { stroke-dasharray: 1; animation: pencil 300ms 1.5s var(--ease-out) both; }
+  .postcard[open] .route { animation: trace-io 900ms 550ms ease-out; }
+  @keyframes post-in { from { opacity: 0; transform: translateY(10px) rotate(-1deg); } }
+  @keyframes crossing { from { transform: translateX(-85px); } to { transform: translateX(60px); } }
+  @keyframes river-rise { from { transform: translateY(43px); } }
+  @keyframes ripple { to { transform: translateX(6px); opacity: .6; } }
+  @keyframes pencil { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes packet { from { stroke-dashoffset: .06; } to { stroke-dashoffset: -1; } }
+  @keyframes trace-io { 20%, 80% { stroke: var(--accent); } }
+}
+@media print {
+  .memory { color: inherit; text-decoration: none; }
+  .memory::after, .postcard, .manual { display: none !important; }
+}

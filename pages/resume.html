@@ -71,7 +71,7 @@ permalink: /resume/
       {
         "id": {{ project_id | jsonify }},
         "title": {{ project.title | jsonify }},
-        "description": {{ project.description | jsonify }},
+        "tools": {{ project.tools | jsonify }},\n        "description": {{ project.description | jsonify }},
         "url": {{ destination | jsonify }}
       }{% unless forloop.last %},{% endunless %}
     {% endfor %}
@@ -79,4 +79,5 @@ permalink: /resume/
 }
 {% endcapture %}
 <script type="application/json" id="resume-data">{{ resume_data | replace: '<', '\u003c' }}</script>
+<script src="{{ '/assets/js/press-fonts.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
 <script src="{{ '/assets/js/resume.js' | relative_url }}?v={{ site.asset_version }}" defer></script>

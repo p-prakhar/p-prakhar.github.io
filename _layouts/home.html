@@ -6,7 +6,7 @@ layout: default
     <div class="home-intro__copy">
       <p class="byline">Prakhar Pandey</p>
       <h1 id="home-title">I build systems.<br>I write about<br>what <em>I notice</em>.</h1>
-      <p class="home-intro__lede">I work on distributed storage at Nutanix in Bengaluru. After hours, I play piano and build tools for myself.</p>
+      <p class="home-intro__lede">I studied computer science at <a class="memory" data-card="iitg" href="{{ '/projects/bachelors-thesis/' | relative_url }}">IIT Guwahati</a>. I work on distributed storage at <a class="memory" data-card="nutanix" href="{{ '/work/#open-source' | relative_url }}">Nutanix</a> in Bengaluru. After hours, I play piano and build tools for myself.</p>
       <div class="home-intro__links">
         <a class="button" href="{{ '/work/' | relative_url }}">Explore my work <span aria-hidden="true">→</span></a>
         <a class="text-link" href="{{ '/writing/' | relative_url }}">Read my writing</a>
@@ -19,6 +19,10 @@ layout: default
            alt="An engraved computer, mountain peaks and a piano keyboard curving beneath Saturn.">
         <svg class="desk-keys" viewBox="0 0 1536 1024" aria-hidden="true" focusable="false">
           <path class="scope-line" d="M413 434L688 434" fill="none" stroke="var(--accent)" stroke-width="8"/>
+          <g class="crt" aria-hidden="true">
+            <text data-pitch x="538" y="358" text-anchor="middle"></text>
+            <text data-hertz x="539" y="525" text-anchor="middle"></text>
+          </g>
           <g data-keyboard></g>
         </svg>
       </div>
@@ -34,7 +38,19 @@ layout: default
           <span class="tabular" data-elapsed>0:16</span>
         </button>
         <span class="visually-hidden" role="status" data-score-status></span>
-        <span class="key-hint" hidden>Play the keys with A S D F G H J K</span>
+        <div class="manual" hidden>
+          <button type="button" class="key-hint" aria-controls="key-guide" aria-expanded="false">
+            <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true" fill="none" stroke="currentColor">
+              <rect x="1" y="1" width="20" height="14" rx="1"/><path d="M5 1v14M9 1v14M13 1v14M17 1v14"/>
+              <path stroke-width="2.7" d="M5 1v8M9 1v8M17 1v8"/>
+            </svg>
+            <span>Play it yourself</span>
+          </button>
+          <div id="key-guide" hidden>
+            <div class="manual-keys" role="group" aria-label="Piano, middle C to high C"></div>
+            <p>Tap the keys or type the letters. W E and T Y U play the sharps.</p>
+          </div>
+        </div>
       </figcaption>
     </figure>
   </section>

@@ -4,15 +4,20 @@
 // and the text-based PDF. Coordinates are in points from the top left.
 const ResumePress = (() => {
   const width = 595.28, height = 841.89, margin = 36, right = width - margin;
-  const fonts = ["Times-Roman", "Times-Bold", "Helvetica", "Helvetica-Bold"];
-  // Advance widths for printable ASCII in the four PDF core fonts (1/1000 em).
-  const widths = [
-    [250,333,408,500,500,833,778,180,333,333,500,564,250,333,250,278,500,500,500,500,500,500,500,500,500,500,278,278,564,564,564,444,921,722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,722,611,333,278,333,469,500,333,444,500,444,500,444,333,500,500,278,278,500,278,778,500,500,500,500,333,389,278,500,500,722,500,500,444,480,200,480,541],
-    [250,333,555,500,500,1000,833,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,930,722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667,333,278,333,581,500,333,500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,500,722,500,500,444,394,220,394,520],
-    [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
-    [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584],
-  ];
-  const ink = "#201c18", quiet = "#534c45", red = "#862e20";
+  // The same Computer Modern outlines and advance widths drive SVG and PDF.
+  const fonts = typeof module === "undefined" ? pressFonts : require("./press-fonts.js");
+  const extras = "‘’“”•–—";
+  const win = ch => extras.includes(ch) ? 145 + extras.indexOf(ch) : ch.codePointAt(0);
+  const ink = "#000000";
+  const [regular, bold, italic, caps] = [0, 1, 2, 3];
+  for (const font of fonts) {
+    const bytes = Uint8Array.from(atob(font.data), c => c.charCodeAt(0));
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2,"0")).join("") + ">";
+    font.data = {bytes, hex};
+    if (typeof document !== "undefined" && typeof FontFace !== "undefined") {
+      document.fonts.add(new FontFace(font.name, bytes));
+    }
+  }
   const presets = {
     systems: ["xv6", "mini-c-compiler", "bachelors-thesis"],
     research: ["bachelors-thesis", "land_cover_mapping", "label_noise", "clustering_visualizer"],
@@ -24,10 +29,9 @@ const ResumePress = (() => {
     return { focus, sections, projects: presets[focus] || data.projects.map(p => p.id) };
   }
 
-  const clean = value => String(value).replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
-    .replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+  const clean = value => String(value).replace(/\s+/g, " ").trim();
   function measure(text, font, size) {
-    return [...text].reduce((sum, char) => sum + (widths[font][char.charCodeAt(0) - 32] || 650), 0) * size / 1000;
+    return [...text].reduce((sum, char) => sum + (fonts[font].widths[win(char) - 32] || 650), 0) * size / 1000;
   }
   function wrap(text, space, font, size) {
     const lines = [];
@@ -46,121 +50,185 @@ const ResumePress = (() => {
     return lines;
   }
 
+  // Match Jake's Resume (jakegut/resume) on A4. Use a little more space
+  // between entries when the selected material fits comfortably on one page.
   function layout(data, choice) {
+    const full = choice.focus === "full";
+    const target = full ? 2 : 1;
+    let sheets;
+    for (const size of [10.5, 10.25, 10, 9.75, 9.5, 9.25, 9]) {
+      sheets = typeset(data, choice, size);
+      if (sheets.length <= target) break;
+    }
+    return sheets;
+  }
+
+  function typeset(data, choice, size) {
     const pages = [[]], full = choice.focus === "full";
     const {author} = data;
+    const left = margin + 10, inner = right - 4, span = inner - left;
+    const titleSize = size + 1;
+    const leading = size * 1.19;
+    const gap = 3 + (size - 9) * 2;
+    const headingHeight = 21 + gap;
     let y = margin, page = pages[0];
-    const place = (text, x, baseline, font, size, color = ink, url) => {
-      const content = clean(text);
-      page.push({text:content, x, y:baseline, font, size, color, url, w:measure(content, font, size)});
-    };
-    const rule = (x, baseline, end, color, thickness) => page.push({x, y:baseline, end, color, thickness});
-    place(author.name, margin, y+21, 1, 28);
-    place(data.location, right-measure(data.location, 2, 10), y+20, 2, 10, quiet);
-    let contactX = margin;
-    for (const [value, href] of [
+    function rule(x, baseline, end, thickness = .5) {
+      page.push({x, y:baseline, end, color:ink, thickness});
+    }
+    function place(text, x, baseline, font, pt, url, underline = false) {
+      const w = measure(text, font, pt);
+      page.push({text, x, y:baseline, font, size:pt, color:ink, url, w});
+      if (underline) rule(x, baseline+1.8, x+w, .4);
+      return x+w;
+    }
+    const nameSize = 25;
+    place(author.name, (width-measure(author.name,caps,nameSize))/2, y+18, caps, nameSize);
+    const contact = [
+      [data.location],
       [author.email, "mailto:" + author.email],
-      ["github.com/" + author.github, "https://github.com/" + author.github],
       ["linkedin.com/in/" + author.linkedin, "https://www.linkedin.com/in/" + author.linkedin + "/"],
-    ]) {
-      place(value, contactX, y+39, 2, 9.5, red, href);
-      contactX += measure(value,2,9.5) + 21;
-    }
-    y += 48;
-    rule(margin, y, right, ink, 1.5);
+      ["github.com/" + author.github, "https://github.com/" + author.github],
+    ];
+    const sep = measure("|", regular, 10) + 10;
+    const contactWidth = contact.reduce((w,[label]) => w+measure(label,regular,10), 0) + sep * (contact.length-1);
+    let contactX = (width - contactWidth)/2;
+    contact.forEach(([value,href], i) => {
+      if (i) contactX = place("|", contactX+5, y+34, regular, 10) + 5;
+      contactX = place(value, contactX, y+34, regular, 10, href, !!href);
+    });
+    y += 38;
     const groups = [];
-    function group(name, items) {
-      if (items.length && (name === "Projects" || choice.sections.includes(name))) groups.push({name, items});
+    function group(key, items, label = key) {
+      if (items.length && (key === "Projects" || choice.sections.includes(key))) {
+        groups.push({name:label, items});
+      }
     }
+    const dates = value => clean(value || "").replace(/ — /g, " – ");
+    group("Education", data.education.schools.slice(0, full ? undefined : 1).map(s => ({
+      title:s.institution, date:s.location, subtitle:s.degree + " · " + s.result, detail:dates(s.period)
+    })));
     group("Experience", data.experience.map(job => ({
-      title: job.company + "  /  " + job.role, date: job.period,
-      bullets: job.highlights.slice(0, full ? undefined : 3)
+      title:job.role, date:dates(job.period), subtitle:job.company, detail:job.location,
+      bullets:job.highlights.slice(0, full ? undefined : 3)
     })));
     group("Open source", data.contributions.map(c => ({
-      title:c.name, url:c.url, body:c.summary, links:c.links
-    })));
+      title:c.name, url:c.url, bullets:[c.summary], links:c.links
+    })), "Open Source");
     const projects = choice.projects.map(id => data.projects.find(p => p.id === id)).filter(Boolean);
-    group("Projects", projects.map(p => ({title:p.title, body:p.description, url:p.url})));
+    group("Projects", projects.map(p => ({
+      title:p.title, bullets:[p.description], url:p.url, tools:p.tools || []
+    })));
     group("Skills", data.skills.map(s => ({
-      inline: s.group + " - " + s.items.slice(0, full ? undefined : 6).join(", ")
-    })));
-    group("Education", data.education.schools.slice(0, full ? undefined : 1).map(s => ({
-      title:s.institution, date:s.period, body:s.degree + "  ·  " + s.result
-    })));
+      label:s.group + ":", body:s.items.slice(0, full ? undefined : 6).join(", ")
+    })), "Technical Skills");
     group("Honors", data.honors.slice(0, full ? undefined : 2).map(h => ({
-      inline:h.title + " (" + h.period + ") - " + h.description
+      label:h.title, body:"(" + h.period + ") – " + h.description
     })));
     group("Leadership", data.leadership.map(item => ({
-      title:item.role + ", " + item.organization, body:item.summary, date:item.period
+      title:item.role, subtitle:item.organization, bullets:[item.summary], date:dates(item.period)
     })));
-    group("Coursework", [{inline:data.education.coursework.join(", ")}]);
+    group("Coursework", [{body:data.education.coursework.join(", ")}]);
 
-    // Measure a whole entry before placing it. Keep a heading and its first
-    // entry on the same sheet and repeat the heading after a page break.
-    const lineHeight = full ? 11.85 : 12.5;
-    for (const {name, items} of groups) {
-      let heading = true;
-      for (const item of items) {
-        const label = clean(item.date || "");
+    // A row contains fragments sharing a baseline. Measure each entry before
+    // committing any of its rows so dates, headings and bullets stay together.
+    function rowsFor(item) {
+      const rows = [];
+      function row(...fragments) { rows.push(fragments); }
+      const run = (text, x, font = regular, pt = size, url, underline) => [text,x,font,pt,url,underline];
+      if (item.title) {
         const links = item.links || [];
-        const reserved = label ? measure(label,2,9)+14 :
-          links.reduce((w,l) => w+measure(l.label,2,9)+12,0);
-        const titles = wrap(item.title || "", right-margin-reserved,1,11.5);
-        const lines = [];
-        for (const paragraph of item.bullets || [item.body || item.inline]) {
-          const indent = item.bullets ? 10 : 0;
-          wrap(paragraph, right-margin-indent, 0, 10.5).forEach((text, i) => {
-            lines.push({text, indent, bullet:indent && i === 0});
-          });
-        }
-        const block = (titles.length + lines.length)*lineHeight + (titles.length ? (full ? 4 : 6) : (full ? 1 : 2));
-        function nextPage() {
-          page = [];
-          pages.push(page);
-          place(author.name, margin, margin+7, 1, 12);
-          place("Page " + pages.length, right-32, margin+7, 2, 9, quiet);
-          y = margin+14;
-          rule(margin, y, right, ink, 1);
-        }
-        function section() {
-          y += full ? 15 : 18;
-          place(name.toUpperCase(), margin, y, 3, 9, red);
-          rule(margin+measure(name.toUpperCase(),3,9)+9, y-3, right, "#b9b2a8", .55);
-          y += full ? 5 : 7;
-          heading = false;
-        }
-        if (y + block + (heading ? 25 : 0) > height-margin) { nextPage(); heading = true; }
-        if (heading) section();
-        if (label) place(label, right-reserved+14, y+10, 2, 9, quiet);
-        let linkX = right-reserved;
+        const date = item.date || "";
+        const reserved = date ? measure(date,regular,titleSize) :
+          links.reduce((w,l) => w+measure(l.label,regular,size)+10, 0);
+        const titles = wrap(item.title, span-reserved-8, bold, titleSize);
+        for (const title of titles) row(run(title,left,bold,titleSize,item.url));
+        if (date) rows[0].push(run(date,inner-reserved,regular,titleSize));
+        let linkX = inner-reserved;
         for (const link of links) {
-          linkX += 12;
-          place(link.label, linkX, y+10, 2, 9, red, link.url);
-          linkX += measure(link.label,2,9);
+          linkX += 10;
+          rows[0].push(run(link.label,linkX,regular,size,link.url,true));
+          linkX += measure(link.label,regular,size);
         }
-        for (const title of titles) {
-          place(title, margin, y+10, 1, 11.5, item.url ? red : ink, item.url);
-          y += lineHeight;
+        if (item.tools?.length) {
+          const start = left + measure(titles.at(-1),bold,titleSize) + 5;
+          const x = start + measure("|",regular,size) + 5;
+          const tools = [];
+          for (const tool of item.tools) {
+            if (x+measure([...tools,tool].join(", "),italic,size) > inner-2) break;
+            tools.push(tool);
+          }
+          if (tools.length) rows.at(-1).push(run("|",start), run(tools.join(", "),x,italic));
         }
-        for (const line of lines) {
-          if (y + lineHeight > height-margin) { nextPage(); section(); }
-          if (line.bullet) place("-", margin, y+10, 1, 10.5);
-          place(line.text, margin+line.indent, y+10, 0, 10.5);
-          y += lineHeight;
+        if (item.subtitle) {
+          const end = inner - measure(item.detail || "",italic,size);
+          const first = rows.length;
+          for (const text of wrap(item.subtitle,end-left-8,italic,size)) row(run(text,left,italic));
+          if (item.detail) rows[first].push(run(item.detail,end,italic));
         }
-        y += titles.length ? (full ? 4 : 6) : (full ? 1 : 2);
       }
+      for (const bullet of item.bullets || []) {
+        wrap(bullet, span-21, regular, size).forEach((text,i) => {
+          if (i) row(run(text,left+20));
+          else row(run("•",left+8,regular,size*.83), run(text,left+20));
+        });
+      }
+      if (item.body) {
+        const label = item.label || "";
+        const inset = label ? measure(label,bold,size)+4 : 0;
+        const lines = wrap(item.body,span-inset,regular,size);
+        if (label) row(run(label,left,bold),run(lines.shift(),left+inset));
+        // Subsequent lines can use the entire measure.
+        for (const text of wrap(lines.join(" "),span,regular,size)) row(run(text,left));
+      }
+      return rows;
+    }
+    function nextPage() {
+      page = [];
+      pages.push(page);
+      const folio = "Page " + pages.length;
+      place(author.name,margin,margin+7,caps,13);
+      place(folio,right-measure(folio,regular,10),margin+7,regular,10);
+      y = margin+10;
+    }
+    function heading(name) {
+      y += headingHeight;
+      place(name, margin, y-7, caps, 14);
+      rule(margin, y-4, right);
+    }
+    for (const {name,items} of groups) {
+      let first = true;
+      for (const item of items) {
+        const rows = rowsFor(item);
+        const block = rows.length * leading;
+        if (y + block + (first ? headingHeight : 0) > height-margin &&
+            block <= height-2*margin-10-headingHeight) {
+          nextPage();
+          first = true;
+        }
+        if (y + headingHeight + leading > height-margin && first) nextPage();
+        if (first) heading(name);
+        first = false;
+        for (const row of rows) {
+          if (y + leading > height-margin) { nextPage(); heading(name); }
+          for (const [text,x,font,pt,url,underline] of row) {
+            place(text,x,y+size,font,pt,url,underline);
+          }
+          y += leading;
+        }
+        y += item.title ? gap : 1;
+      }
+      y -= 2;
     }
     return pages;
   }
 
-  // PDF 1.4, using the built-in text fonts and URI annotations. All emitted
+  // PDF 1.4, using embedded TrueType fonts and URI annotations. All emitted
   // bytes are ASCII (including escaped WinAnsi text), so xref offsets are exact.
   const number = value => Number(value.toFixed(3));
   const literal = value => "(" + [...value].map(ch => {
-    const n = ch.codePointAt(0);
+    const n = win(ch);
     if (n < 32 || n > 126 || "()\\".includes(ch)) {
-      if (n > 255) throw new RangeError("Use Print for characters outside Latin-1");
+      if (!fonts[0].widths[n-32]) throw new RangeError("Unsupported résumé character");
       return "\\" + n.toString(8).padStart(3, "0");
     }
     return ch;
@@ -170,9 +238,30 @@ const ResumePress = (() => {
   function pdf(pages) {
     const objects = ["<< /Type /Catalog /Pages 2 0 R >>", ""];
     const add = body => objects.push(body) + " 0 R";
-    const resources = fonts.map((name,i) => "/F"+i+" "+add(
-      `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`
-    )).join(" ");
+    // Preserve the text layer (including bullets and punctuation) for copy,
+    // search and résumé parsers, independent of the viewer's installed fonts.
+    const cmap = [
+      "/CIDInit /ProcSet findresource begin 12 dict begin begincmap",
+      "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+      "/CMapName /Press-UCS def /CMapType 2 def",
+      "1 begincodespacerange <00> <FF> endcodespacerange",
+      "2 beginbfrange <20> <7E> <0020> <B7> <B7> <00B7> endbfrange",
+      extras.length + " beginbfchar",
+      ...[...extras].map(ch => "<"+win(ch).toString(16)+"> <"+ch.codePointAt(0).toString(16)+">"),
+      "endbfchar endcmap CMapName currentdict /CMap defineresource pop end end\n"
+    ].join("\n");
+    const unicode = add("<< /Length "+cmap.length+" >>\nstream\n"+cmap+"endstream");
+    const resources = fonts.map(({name,widths,bounds,data},i) => {
+      const file = add("<< /Length "+data.hex.length+" /Length1 "+data.bytes.length+
+        " /Filter /ASCIIHexDecode >>\nstream\n"+data.hex+"\nendstream");
+      const desc = add("<< /Type /FontDescriptor /FontName /"+name+
+        " /Flags "+(i === italic ? 98 : 34)+" /ItalicAngle "+(i === italic ? -14 : 0)+
+        " /FontBBox ["+bounds.join(" ")+"] /Ascent 800 /Descent -250 /CapHeight 683"+
+        " /StemV "+(i === bold ? 120 : 70)+" /FontFile2 "+file+" >>");
+      return "/F"+i+" "+add("<< /Type /Font /Subtype /TrueType /BaseFont /"+name+
+        " /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 183 /Widths ["+widths.join(" ")+
+        "] /FontDescriptor "+desc+" /ToUnicode "+unicode+" >>");
+    }).join(" ");
     const kids = pages.map(page => {
       const links = [], stream = [];
       for (const item of page) {
@@ -215,8 +304,8 @@ const ResumePress = (() => {
         sheet.append(svg("line", {x1:x, y1:y, x2:end, y2:y, stroke:color, "stroke-width":thickness}));
         continue;
       }
-      const line = svg("text", {x,y, fill:color, "font-family":font < 2 ? "Times New Roman, serif" : "Arial, sans-serif",
-        "font-weight":font%2 ? 700 : 400, "font-size":size, textLength:item.w, lengthAdjust:"spacingAndGlyphs"});
+      const line = svg("text", {x,y, fill:color, "font-family":fonts[font].name + ", serif",
+        "font-kerning":"none", "font-variant-ligatures":"none", "font-size":size, textLength:item.w, lengthAdjust:"spacingAndGlyphs"});
       line.textContent = text;
       if (safe(url)) {
         const link = svg("a", {href:url});

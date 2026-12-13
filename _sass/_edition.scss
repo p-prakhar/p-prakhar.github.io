@@ -113,14 +113,65 @@
 .sound-wave i:nth-child(4n) { height: 41%; }
 .sound-wave i:nth-child(5n) { height: 97%; }
 .sound-wave i.past { background: var(--accent); }
+.crt { fill: #fff4da; font: bold 45px var(--font-mono); opacity: 0; transition: opacity 180ms; }
+.crt.lit { opacity: 1; transition-duration: 30ms; }
+.crt [data-hertz] { font: 30px var(--font-mono); }
 .key-hint {
-  position: absolute;
-  inset: 100% 0 auto;
-  opacity: 0;
-  font: .76rem var(--font-sans);
-  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: var(--tap);
+  padding: 0 .5rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--accent);
+  font: 550 .85rem var(--font-sans);
 }
-.cover:focus-within .key-hint { opacity: 1; }
+.key-hint:hover span { text-decoration: underline; text-underline-offset: .22em; }
+#key-guide { margin: .4rem auto 0; max-width: 24rem; }
+#key-guide p { font: .84rem/1.5 var(--font-sans); color: var(--muted); margin: .65rem 0 0; }
+.manual-keys {
+  position: relative;
+  display: flex;
+  height: 6.6rem;
+  border: 1px solid var(--text);
+  background: var(--text);
+  gap: 1px;
+}
+.manual-keys button {
+  flex: 1 1 0;
+  border: 0;
+  border-radius: 0 0 .15rem .15rem;
+  padding: 0 0 .55rem;
+  background: #f7f1e3;
+  color: #26221c;
+  font: .86rem var(--font-mono);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  box-shadow: inset 0 -4px #0002;
+  cursor: pointer;
+  transition: background-color 165ms, transform 160ms var(--ease-out);
+}
+.manual-keys .sharp {
+  position: absolute;
+  z-index: 1;
+  width: 8.8%;
+  height: 61%;
+  margin-left: -4.4%;
+  color: #f7f1e3;
+  background: #211e1a;
+  box-shadow: inset 0 -4px #ffffff26, 0 2px 2px #15141166;
+}
+.manual-keys button:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+.manual-keys, .desk-keys polygon { touch-action: none; user-select: none; }
+.manual-keys .struck { color: #fff; background: #973828; transform: translateY(2px); transition-duration: 20ms; }
+@media (prefers-reduced-motion: no-preference) {
+  #key-guide:not([hidden]) { animation: unfold 220ms var(--ease-out); }
+  @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
+}
 @media (hover: hover) and (pointer: fine) {
   .desk-keys polygon:not(.struck):hover { opacity: .4; }
 }
