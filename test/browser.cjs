@@ -41,11 +41,14 @@ async function test(browser, mobile) {
   }
   await page.keyboard.type("dafag");
   assert.equal(await pitch(),"π");
+  // Let the last chord fade before capturing a single key in the proof.
+  await page.waitForTimeout(460);
   const key = find('.manual-keys [data-note="61"]');
   if (mobile) await key.tap();
   else await key.click();
   assert.equal(await pitch(),"C♯4");
   await snap(find(".home-intro"),"cover");
+  await find(".desk-keys").scrollIntoViewIfNeeded();
   const box = await find(".desk-keys").boundingBox();
   const points = [[260,901],[315,913],[453,895],[526,898],[599,893],
                   [725,878],[798,874],[910,858],[978,841],[1033,834]];
@@ -56,7 +59,7 @@ async function test(browser, mobile) {
     assert.equal(await pitch(),"CDFGA"[i%5]+"♯"+(i<5 ? 3 : 4),"engraved key "+i);
   }
   await find("[data-score]").click();
-  await find(".sounding .past").first.waitFor();
+  await find(".sounding .past").first().waitFor();
   await page.keyboard.press("u");
   assert.equal(await find(".sounding").count(),0);
   await page.keyboard.press("Escape");
@@ -66,10 +69,19 @@ async function test(browser, mobile) {
     await trigger.click();
     const card = find("dialog[open]");
     assert.equal(await card.getAttribute("id"),name);
+    await page.waitForTimeout(900);
     await snap(card,name);
     await page.keyboard.press("Escape");
     assert.equal(await card.count(),0);
     assert.equal(await trigger.evaluate(el => document.activeElement === el),true);
+  }
+  await page.emulateMedia({reducedMotion:"reduce"});
+  for (const route of ["about","work","now"]) {
+    await page.goto(origin+"/"+route+"/");
+    await find('[data-card="nutanix"]').first().click();
+    assert.equal(await find("dialog[open] .packet").first().evaluate(el => getComputedStyle(el).animationName),"none");
+    await find("dialog[open] button").click();
+    assert.equal(await find("dialog[open]").count(),0);
   }
   console.log(variant,"piano and postcards passed");
   await page.goto(origin+"/resume/");

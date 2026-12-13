@@ -114,6 +114,7 @@
 .sound-wave i:nth-child(5n) { height: 97%; }
 .sound-wave i.past { background: var(--accent); }
 .crt { fill: #fff4da; font: bold 45px var(--font-mono); opacity: 0; transition: opacity 180ms; }
+[data-theme="dark"] .crt { fill: var(--night); }
 .crt.lit { opacity: 1; transition-duration: 30ms; }
 .crt [data-hertz] { font: 30px var(--font-mono); }
 .key-hint {
