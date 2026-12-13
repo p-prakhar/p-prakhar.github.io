@@ -58,6 +58,13 @@ async function test(browser, mobile) {
     else await page.mouse.click(...point);
     assert.equal(await pitch(),"CDFGA"[i%5]+"♯"+(i<5 ? 3 : 4),"engraved key "+i);
   }
+  // Both a black and a white key can sound at the same time.
+  await page.keyboard.down("a");
+  await page.keyboard.down("t");
+  const chord = await find(".manual-keys button.struck").evaluateAll(keys => keys.map(k => k.dataset.note));
+  assert.ok(chord.includes("60") && chord.includes("66"));
+  await page.keyboard.up("a");
+  await page.keyboard.up("t");
   await find("[data-score]").click();
   await find(".sounding .past").first().waitFor();
   await page.keyboard.press("u");
@@ -90,7 +97,7 @@ async function test(browser, mobile) {
   await page.evaluate(() => document.fonts.ready);
   const fonts = await page.evaluate(() => [...document.fonts].filter(f => f.family.startsWith("Press") && f.status === "loaded").length);
   assert.equal(fonts,4);
-  await snap(sheets.first(),"resume");
+  await snap(find(".proof"),"resume");
   for (const focus of ["systems","research","apps","full"]) {
     await page.selectOption("#focus",focus);
     assert.equal(await sheets.count(),focus === "full" ? 2 : 1);

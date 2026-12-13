@@ -47,6 +47,18 @@ const ResumePress = (() => {
       }
     }
     if (line) lines.push(line);
+    // Keep a short ending with its preceding words when there is room.
+    if (lines.length > 1) {
+      const last = lines.length - 1;
+      const words = lines[last-1].split(" ");
+      while (words.length > 1 && measure(lines[last],font,size) < Math.min(105,space*.28)) {
+        const longer = words.at(-1) + " " + lines[last];
+        if (measure(longer,font,size) > space) break;
+        lines[last] = longer;
+        words.pop();
+      }
+      lines[last-1] = words.join(" ");
+    }
     return lines;
   }
 
