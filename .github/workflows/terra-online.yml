@@ -1,0 +1,30 @@
+name: Check TerraInstinct map sources
+on:
+  push:
+    branches: [feature/terra-dynamic]
+    paths: ['.github/workflows/terra-online.yml']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Test a road and a relief tile over Kyoto
+        run: |
+          node <<'JS'
+          const x = Math.floor((135.75+180)*512/360);
+          const y = Math.floor((1-Math.asinh(Math.tan(35*Math.PI/180))/Math.PI)*256);
+          const tests=[
+            'https://tiles.openfreemap.org/planet/latest/'+[9,x,y].join('/')+'.pbf',
+            'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+[9,x,y].join('/')+'.png'
+          ];
+          for(const url of tests){
+            try{
+              const r = await fetch(url,{headers: {Origin:'https://p-prakhar.github.io',Referer:'https://p-prakhar.github.io/'}});
+              const buf = Buffer.from(await r.arrayBuffer());
+              console.log('map check',url,r.status,r.headers.get('access-control-allow-origin'),r.headers.get('content-type'),buf.length,buf.subarray(0,8).toString('hex'),buf.includes('transportation'));
+              if(!r.ok || !r.headers.get('access-control-allow-origin'))process.exitCode=1;
+            }catch(e){console.error(e);process.exitCode=1}
+          }
+          JS
