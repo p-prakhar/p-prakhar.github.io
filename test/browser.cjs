@@ -122,5 +122,6 @@ async function test(browser, mobile) {
   try {
     await test(browser,false);
     await test(browser,true);
+    await require("./terra/browser.cjs")(browser);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

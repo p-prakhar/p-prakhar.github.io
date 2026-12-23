@@ -31,6 +31,8 @@ env:
     index.html work/index.html about/index.html now/index.html resume/index.html
     assets/css/style.css assets/js/site.js assets/js/score.js
     assets/js/press-fonts.js assets/js/resume.js
+    terra/index.html terra/style.css terra/app.js terra/map.js terra/game.js
+    terra/manifest.webmanifest terra/sw.js terra/data/places.json terra/preview.jpg
 
 jobs:
   # Build job
@@ -92,6 +94,7 @@ jobs:
         run: |
           fetch_pages() {
             for file in $VERIFY_PATHS; do
+              if [[ "$file" == terra/index.html ]]; then file=terra/; fi
               curl --compressed -fsSL --max-time 12 --retry 1 "${SITE_URL%/}/$file?build=$GITHUB_SHA-$1" || return 1
             done
           }

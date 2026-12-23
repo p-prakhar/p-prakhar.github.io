@@ -1,0 +1,319 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const icon=name=>`<svg class="ic" aria-hidden="true"><use href="icons.svg#i-${name}"></use></svg>`;
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const number=n=>Math.round(n).toLocaleString('en-US');
+const dist=d=>d<1?number(d*1000)+' m':number(d)+' km';
+function offsetNote(r){
+  if(r.km<=25)return 'Bullseye!';
+  const [x,y]=places[r.id].pos;
+  const vertical=r.pin[1]-y,horizontal=wrap(r.pin[0]-x)*Math.cos((y+r.pin[1])*rad/2);
+  const dir=['N','NE','E','SE','S','SW','W','NW'][(Math.round(Math.atan2(horizontal,vertical)*4/Math.PI)+8)%8];
+  return 'Pin was '+dir;
+}
+const flag=code=>code==='JP'?'<span class="jp" aria-hidden="true"></span>':`<span class="flag" aria-hidden="true">${[...code].map(k=>String.fromCodePoint(127397+k.charCodeAt(0))).join('')}</span>`;
+const action=(name,txt,cls='primary')=>`<button class="${cls}" data-action="${name}">${txt}</button>`;
+const btn=(name,label,ic)=>`<button class="icon" title="${label}" aria-label="${label}" data-action="${name}">${icon(ic)}</button>`;
+const modal=$('modal'),key='terrainstinct.game.v1';
+const labels={borders:'Country borders',grid:'Coordinate grid',terrain:'Terrain relief',sound:'Sound effects'};
+const toggles=(list,obj)=>list.map(k=>`<label class="switchrow">${labels[k]}<input type="checkbox" role="switch" data-option="${k}" ${obj[k]?'checked':''}></label>`).join('');
+let db=initialState(),places=[],countries,world,heatmap,draft,activeDialog,activated=false,installPrompt,toastTimer,ctx,storageFail=false;
+const session=()=>db[db.mode],current=()=>places[session().ids[session().index]],result=()=>session().results[session().index];
+function toast(msg){
+  clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').hidden=false;
+  toastTimer=setTimeout(()=>$('toast').hidden=true,2500);
+}
+function save(){
+  try{localStorage.setItem(key,JSON.stringify(db))}catch{
+    if(!storageFail){storageFail=true;toast('Storage unavailable. Progress will only last for this visit.')}
+  }
+}
+function tone(seq){
+  if(!db.settings.sound||!window.AudioContext)return;
+  try{
+    ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume();
+    seq.forEach((f,i)=>{
+      const t=ctx.currentTime+i*.085,o=ctx.createOscillator(),g=ctx.createGain();
+      o.frequency.value=f;o.type='sine';
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.068,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.35);
+      o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.36);
+    })
+  }catch{}
+}
+function makeRose(){
+  const spokes=Array.from({length:36},(_,i)=>`<path d="M50 18v${i%3?2:4}" transform="rotate(${10*i} 50 50)" stroke="#95bace" stroke-width=".8"/>`).join('');
+  const points=Array.from({length:8},(_,i)=>`<g transform="rotate(${45*i} 50 50) scale(1)"><path d="M50 50L45 45L50 ${i%2?28:15}Z" fill="${i===0?'#ffcf48':i%2?'#66869a':'#ccdeea'}"/><path d="M50 50L55 45L50 ${i%2?28:15}Z" fill="${i===0?'#bc8722':i%2?'#375469':'#66869a'}"/></g>`).join('');
+  $('rose').innerHTML=`<svg aria-hidden="true" viewBox="0 0 100 100"><circle cx="50" cy="50" r="32" stroke="#84a3b8" fill="none" stroke-width=".65"/><circle cx="50" cy="50" r="26" stroke="#6f91ab" fill="none" stroke-width=".5"/>${spokes}${points}<circle cx="50" cy="50" r="4" fill="#0c2132" stroke="#a9c4d9"/><g text-anchor="middle" font-family="Mono" font-size="12" fill="#adcadc"><text x="50" y="11" fill="#ffcf48">N</text><text x="50" y="98">S</text><text x="6" y="54">W</text><text x="94" y="54">E</text></g></svg>`;
+}
+function syncUI(){
+  const {difficulty,category,sound}=db.settings;
+  $('modeLabel').textContent=db.mode==='study'?'Review':(CATEGORIES[category]||'Mixed')+' · '+LEVELS[difficulty-1];
+  $('mode').title='Game settings · '+$('modeLabel').textContent;
+  $('mode').setAttribute('aria-label',$('mode').title);
+  $('audio').innerHTML=icon(sound?'volume-2':'volume-x');$('audio').title=sound?'Mute sound':'Turn on sound';$('audio').setAttribute('aria-label',$('audio').title);
+  const due=reviewDue(db).length;
+  $('reviewCount').hidden=!due;$('reviewCount').textContent=due>99?'99+':due;
+  for(const el of document.querySelectorAll('nav button')){
+    const active=el.dataset.action===(db.mode==='study'?'review':'play');
+    el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
+  }
+  world.layers=db.settings;world.schedule();
+}
+function showRound(){
+  const s=session(),p=current();
+  $('kind').textContent='Find the '+KINDS[p.kind].toLowerCase();
+  $('name').textContent=p.name;
+  $('name').className=(p.name.length>=18?'longer':p.name.length>=9?'long':'')+' pop';
+  $('region').innerHTML=flag(p.code)+' '+esc(countries[p.code]);
+  $('roundLabel').textContent=db.mode==='study'?'Review':'Round';
+  $('round').textContent=s.index+1;$('total').textContent='/ '+s.ids.length;
+  $('points').textContent=number(totalScore(s));
+  $('steps').innerHTML=s.ids.map((_,i)=>`<span class="${s.results[i]?(s.results[i].km<=250?'hit':'past'):i===s.index?'current':''}"></span>`).join('');
+  if(result())world.result(s.pin,p.pos,p.name);
+  else world.present(s.pin);
+  syncUI();dock();save();
+}
+function dock(){
+  const d=$('dock'),s=session(),r=result();
+  if(r){
+    const final=s.index===s.ids.length-1;
+    d.innerHTML=`<div class="resultInfo pop"><div><strong>${dist(r.km)}</strong><span class="subtext">${offsetNote(r)}</span></div><div><strong class="earned">+${number(r.points)}</strong><span class="subtext">Points</span></div></div>`+action('next',final?'Results':'Next round');
+  }else{
+    let left=s.pin?`<div class="pindetail">${btn('undo','Remove pin','undo-2')}<span class="pininfo">${coord(s.pin).replace('  ',innerWidth<490?'\n':'  ')}</span></div>`:`<div id="instruction">${icon('mouse-pointer-click')}<span>${matchMedia('(pointer:coarse)').matches||innerWidth<651?'Tap':'Click'} the map to place a pin</span></div>`;
+    d.innerHTML=left+action('guess',icon('map-pin')+'Guess');
+  }
+}
+function setPin(pos){
+  if(!activated||result())return;
+  if(!pos){toast('Choose a point inside the world map.');return}
+  session().pin=pos;world.pin=pos;world.schedule();$('toast').hidden=true;
+  const [x,y]=world.locate(pos);
+  if(y<Math.min(195,world.h*.26)||y>world.h-95||x<24||x>world.w-24){
+    world.defaultView=false;world.moveTo(...pos,Math.max(world.s,world.home*1.25));
+  }
+  dock();save();tone([650]);
+}
+function guess(){
+  if(result())return;
+  if(!session().pin){toast('Place your pin on the map first.');return}
+  const row=recordGuess(db,places);
+  tone(row.km<=25?[523,659,784,1047]:row.km<=250?[523,784,988]:[494,392]);
+  showRound();
+}
+function advance(){
+  if(!result())return;
+  const s=session();
+  if(s.index===s.ids.length-1){summary();return}
+  s.index++;s.pin=null;showRound();
+}
+function closeLayers(){$('layerPanel').hidden=true;$('layers').setAttribute('aria-expanded','false')}
+function closeModal(){modal.close();activeDialog='';if(heatmap){heatmap.observe.disconnect();heatmap=null}}
+function show(name,title,html,wide=false){
+  closeLayers();activeDialog=name;
+  if(heatmap){heatmap.observe.disconnect();heatmap=null}
+  modal.classList.toggle('wide',wide);$('title').textContent=title;$('inside').innerHTML=html;
+  if(!modal.open)modal.showModal();
+  modal.scrollTop=0;
+}
+function run(mode='regular',fresh=false){
+  closeModal();db.mode=mode;
+  if(fresh||!db[mode])db[mode]=newSet(db,places,mode==='study');
+  if(!db[mode].ids.length){db[mode]=null;db.mode='regular'}
+  showRound();
+}
+function rows(list,review=false){
+  return list.map(r=>{
+    const p=places[r.id];
+    const when=r.date&&r.showDate?' · '+new Date(r.date).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
+    return `<div class="historyRow"><div class="rowRegion">${flag(p.code)}</div><div><b>${esc(p.name)}</b><small>${esc(countries[p.code])}${when}</small></div><div><b class="${r.km<=250?'clean':''}">${review?esc(r.due):number(r.points)+' pts'}</b><small>${r.km!=null?dist(r.km):'Review'}${review&&r.km!=null?' last time':''}</small></div></div>`;
+  }).join('');
+}
+function summary(){
+  const s=session(),review=db.mode==='study',total=totalScore(s),hits=s.results.filter(r=>r.km<=250).length;
+  show('summary',review?'Review complete':'Set complete',`<div class="summaryHero">${icon('trophy')}<b class="totalValue">${number(total)} <span>/ ${number(5000*s.ids.length)}</span></b><p>${hits} of ${s.ids.length} within 250 km</p></div>${rows(s.results)}
+  <div class="actions stick">${review?action('play','Back to play'):action('review','Review misses','secondary')+action('again','Play again')}</div>`);
+}
+function reviewDialog(){
+  const ids=Object.keys(db.review).map(Number).sort((a,b)=>db.review[a].time-db.review[b].time);
+  const due=reviewDue(db),study=db.study;
+  const resume=study&&study.results.length<study.ids.length;
+  const back=db.mode==='study'?action('play','Back to play','secondary'):action('close','Keep playing','secondary');
+  if(!ids.length&&!resume){
+    show('review','Review',`<div class="empty">${icon('target')}<h3>No misses to review</h3><p>Places you miss by more than 250 km will appear here for another try.</p></div><div class="actions">${back}</div>`);return
+  }
+  const all=[...new Set([...due,...ids])];
+  let list=all.map(id=>{
+    const left=db.review[id].time-Date.now();
+    return {id,km:db.history.findLast(r=>r.id===id)?.km,due:due.includes(id)?'Due now':left>DAY?'In '+Math.ceil(left/DAY)+' days':left>3600000?'In '+Math.ceil(left/3600000)+' hr':'In '+Math.ceil(left/60000)+' min'};
+  });
+  show('review','Review',`<p><strong>${due.length} due now</strong> · ${ids.length} in training</p>
+  <p class="note">A miss returns after 5 more guesses or 10 minutes. Get within 250 km to space reviews out by 1, 3 and 7 days. Four good recalls retire the place.</p>
+  <div id="historyList">${rows(list,true)}</div>
+  <div class="actions stick">${back}${action(resume?'resume':'study',resume?'Resume review':due.length?'Review now':'Practice early')}</div>`);
+}
+function stats(){
+  const h=db.history;
+  if(!h.length){
+    show('stats','Your stats',`<div class="empty">${icon('chart-no-axes-column')}<h3>Your map starts here</h3><p>Make your first guess to start tracking distance, points and accuracy by location.</p></div><div class="actions">${action('close','Play')}</div>`);return
+  }
+  const mean=number(h.reduce((a,b)=>a+b.points,0)/h.length);
+  const hit=Math.round(100*h.filter(i=>i.km<=250).length/h.length);
+  show('stats','Your stats',`<div class="metrics"><div><b>${number(db.total)}</b><span>Guesses</span></div><div><b>${mean}</b><span>Avg. points</span></div><div><b>${hit}%</b><span>Within 250 km</span></div></div>
+  <h3>Accuracy map</h3>
+  <canvas id="heat" role="img" aria-label="Average points by target location. Green is closest, orange is farthest."></canvas>
+  <div class="legend"><small style="--clr:#ff775f"><i></i>0–2,999</small><small style="--clr:#ffce47"><i></i>3,000–4,499</small><small style="--clr:#64edba"><i></i>4,500–5,000</small></div>
+  <p class="note">Average points per place${h.length>=3000?' over your last 3,000 guesses':''}. ${db.best?'Best set: '+number(db.best)+' / 25,000.':''}</p>
+  <h3>Recent guesses</h3>
+  <div id="historyList">${rows(h.slice(-20).reverse().map(r=>({...r,showDate:true})))}</div>
+  ${h.length>20?action('more','Show earlier guesses','link'):''}
+  <p class="note">Progress is saved in this browser. History keeps the last 3,000 guesses.</p>`,true);
+  heatmap=new World($('heat'),{heat:h.map(r=>({...r,pos:places[r.id].pos})),layers:{}});
+}
+function settings(){
+  draft={...db.settings};
+  const choice=(list,key,offset)=>`<div class="choices" id="${key}">${list.map((x,i)=>`<button data-field="${key}" data-value="${i+offset}" aria-pressed="${draft[key]===i+offset}">${x}</button>`).join('')}</div>`;
+  show('settings','Game settings',`<h3>Places</h3>${choice(['Mixed',...CATEGORIES],'category',-1)}
+  <h3>Difficulty</h3>${choice(LEVELS,'difficulty',1)}<p id="pool" class="note"></p>
+  <h3>Map & sound</h3>${toggles(['borders','grid','terrain','sound'],draft)}
+  <p id="warning" class="note warn" hidden></p>
+  <div class="actions">${action('close','Cancel','secondary')}${action('apply','Save settings')}</div>`);
+  updateDraft();
+}
+function changedSet(){return draft.category!==db.settings.category||draft.difficulty!==db.settings.difficulty}
+function updateDraft(){
+  const size=poolFor(places,draft.category,draft.difficulty).length;
+  $('pool').textContent=number(size)+' places · '+['Familiar names and famous sights.','A mix of well-known and less familiar places.','Includes small towns and remote locations.'][draft.difficulty-1];
+  $('warning').hidden=!changedSet()||!(db.regular.results.length||db.regular.pin);
+  $('warning').textContent='This starts a new set. Your past guesses stay in Stats.';
+  modal.querySelector('[data-action="apply"]').textContent=changedSet()?'New set':'Save settings';
+}
+function help(){
+  const tip=(ic,txt)=>`<div class="hintRow">${icon(ic)}<p>${txt}</p></div>`;
+  show('help','How to play',tip('map-pin','<strong>Find the place at the top.</strong> Tap or click the map to drop a pin. Tap again to adjust it, then choose <strong>Guess</strong>.')+
+    tip('move','<strong>Drag to pan.</strong> Pinch, scroll or use + and − to zoom. The frame button fits the whole world. Use Layers to hide borders.')+
+    tip('target','<strong>Get within 25 km for 5,000 points.</strong> Your pin is yellow. The answer is mint green. Scores decrease with distance.')+
+    tip('infinity','<strong>Play as many sets as you like.</strong> Each has five places. Open Review for misses over 250 km, or change categories in Settings.')+
+    `<details><summary>Keyboard controls</summary><p>Use the arrow keys to place or move a pin. Hold Shift for larger steps. + and − zoom, 0 resets the view, Enter confirms or advances, and Escape clears your pin.</p></details>
+    <details><summary>Install on your phone</summary><p>In Chrome, open the browser menu and choose Install app or Add to Home screen. In Safari, use Share, then Add to Home Screen. Open it online once to cache the map.</p>${installPrompt?action('install','Install TerraInstinct','link'):''}</details>
+    <details><summary>Map & data credits</summary><p class="note">Natural Earth geography and populated places, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. Map lines and place centers are approximate. Landmarks and scenic locations use representative points.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>.</p></details>
+    <div class="credits"><span>Made by <a href="https://p-prakhar.github.io/">Prakhar Pandey</a></span><a href="https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra" target="_blank" rel="noopener noreferrer">Source on GitHub</a></div>
+    ${action('close','Got it','primary wfull')}`);
+}
+async function shareGame(){
+  const url=document.querySelector('link[rel="canonical"]').href;
+  if(navigator.share){
+    try{await navigator.share({title:'TerraInstinct',url});return}
+    catch(error){if(error.name==='AbortError')return}
+  }
+  try{
+    await navigator.clipboard.writeText(url);
+    toast('Game link copied');
+  }catch{
+    show('share','Share TerraInstinct',`<p>Copy this link to share the game.</p><input id="gameLink" class="shareLink" aria-label="Game link" value="${esc(url)}" readonly>`);
+    $('gameLink').select();
+  }
+}
+const actions={
+  share:shareGame,
+  play:()=>{if(db.mode!=='regular')run();else closeModal()},
+  review:reviewDialog,stats,settings,help,close:closeModal,
+  audio:()=>{db.settings.sound=!db.settings.sound;syncUI();save();tone([440,660])},
+  guess,next:advance,
+  undo:()=>{if(result())return;session().pin=world.pin=null;world.schedule();dock();save()},
+  layers:()=>{
+    const panel=$('layerPanel');
+    panel.hidden=!panel.hidden;
+    $('layers').setAttribute('aria-expanded',!panel.hidden);
+    if(!panel.hidden)panel.innerHTML=toggles(['borders','terrain','grid'],db.settings);
+  },
+  plus:()=>world.zoom(1.75),minus:()=>world.zoom(1/1.75),fit:()=>world.reset(true,true),
+  apply:()=>{
+    const reset=changedSet();db.settings=draft;
+    if(reset)run('regular',true);else{closeModal();syncUI();save()}
+  },
+  study:()=>run('study',true),resume:()=>run('study'),again:()=>run('regular',true),
+  more:()=>{
+    const start=$('historyList').children.length,end=Math.min(db.history.length,start+50);
+    $('historyList').insertAdjacentHTML('beforeend',rows(db.history.slice(-end,-start).reverse().map(r=>({...r,showDate:true}))));
+    if(end>=db.history.length)modal.querySelector('[data-action="more"]').hidden=true;
+    $('historyList').children[start]?.scrollIntoView({block:'nearest'});
+  },
+  install:()=>{if(installPrompt){installPrompt.prompt();installPrompt=null;closeModal()}}
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}
+  if(!b)return;
+  if(b.dataset.action==='retry'){location.reload();return}
+  if(!activated)return;
+  if(b.dataset.field){
+    draft[b.dataset.field]=+b.dataset.value;
+    for(const item of b.parentNode.children)item.setAttribute('aria-pressed',item===b);
+    updateDraft();return
+  }
+  if(b.dataset.action==='next'||b.dataset.action==='guess')$('world').focus({preventScroll:true});
+  actions[b.dataset.action]?.();
+});
+modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('#layerPanel,#layers'))closeLayers();
+});
+document.addEventListener('change',e=>{
+  const field=e.target.dataset.option;if(!field)return;
+  if(modal.open)draft[field]=e.target.checked;
+  else{db.settings[field]=e.target.checked;syncUI();save()}
+});
+document.addEventListener('keydown',e=>{
+  if(!activated||modal.open||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.target.closest('input,button')&&[' ','Enter'].includes(e.key))return;
+  let f;
+  if(e.key==='Enter'&&!e.repeat)f=result()?advance:guess;
+  if(e.key==='Escape')f=$('layerPanel').hidden?actions.undo:closeLayers;
+  if(['+','='].includes(e.key))f=actions.plus;
+  if(e.key==='-')f=actions.minus;
+  if(e.key==='0')f=actions.fit;
+  if(e.key.startsWith('Arrow')&&!result()){
+    const [x,y]=session().pin||[world.lon,world.lat],n=e.shiftKey?18:2;
+    const dx=(e.key==='ArrowLeft'?-n:e.key==='ArrowRight'?n:0)/world.s;
+    const dy=(e.key==='ArrowDown'?-n:e.key==='ArrowUp'?n:0)/world.sy;
+    f=()=>setPin([wrap(x+dx),clamp(y+dy,-59,84)]);
+  }
+  if(f){e.preventDefault();f()}
+});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+window.addEventListener('resize',()=>{if(activated)dock()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&activated)syncUI()});
+async function start(){
+  for(const elem of document.querySelectorAll('[data-icon]'))elem.outerHTML=icon(elem.dataset.icon);
+  makeRose();
+  const [[c,all]]=await Promise.all([fetchOK('data/places.json').then(r=>r.json()),loadAtlas()]);
+  countries=c;places=all.map(([name,code,x,y,kind,level],id)=>({name,code,id,pos:[x,y],kind,level}));
+  try{
+    const saved=JSON.parse(localStorage.getItem(key));
+    if(saved&&saved.regular?.ids.every(id=>places[id])&&saved[saved.mode])db=saved;
+  }catch{}
+  world=new World($('world'),{place:setPin,layers:db.settings});
+  if(!db.regular)db.regular=newSet(db,places);
+  activated=true;$('load').hidden=true;showRound();
+  geometry('detail').then(m=>{atlas.detail=m;world.schedule()}).catch(()=>{});
+  document.fonts.ready.then(()=>world.schedule());
+  if('serviceWorker' in navigator&&window.isSecureContext&&window.top===window){
+    const service=navigator.serviceWorker;
+    // Save state on each action. When a release takes over, load its whole shell together.
+    let controlled=Boolean(service.controller);
+    service.addEventListener('controllerchange',()=>{
+      if(controlled)location.reload();
+      controlled=true;
+    });
+    service.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(registration=>{
+      let checked=Date.now();
+      document.addEventListener('visibilitychange',()=>{
+        if(!document.hidden&&Date.now()-checked>3600000){
+          checked=Date.now();
+          registration.update().catch(()=>{});
+        }
+      });
+    }).catch(()=>{});
+  }
+}
+start().catch(e=>{console.error(e);$('load').innerHTML='The atlas couldn’t load. <button data-action="retry" class="link">Try again</button>'});
