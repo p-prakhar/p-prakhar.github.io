@@ -57,7 +57,8 @@ function decodeRoads(buffer){
         const x=a/180-180,y=90-b/360;
         west=Math.min(west,x);east=Math.max(east,x);
         north=Math.max(north,y);south=Math.min(south,y);
-        if(j)path.lineTo(x,y);else path.moveTo(x,y);
+        // Bounds use geographic latitude. The map canvas has south as +Y.
+        if(j)path.lineTo(x,-y);else path.moveTo(x,-y);
       }
     }
     tiers[tier].push({path,west,east,south,north});

@@ -66,6 +66,35 @@ async function play(browser, url, mobile) {
     assert.equal(await find(roads).isChecked(),false);
     await press(roads);
     await page.waitForFunction(() => !!atlas.roads);
+    // Exercise both the cached overview and the viewport-culled detail
+    // renderer. The mirrored area south of India is open ocean.
+    const coverage = await page.evaluate(() => {
+      const changes = (lon,lat) => {
+        const [x,y]=world.locate([lon,lat]);
+        const half=Math.floor(world.s*4*world.pixel);
+        function patch(enabled) {
+          world.layers.roads=enabled;
+          world.draw();
+          return world.ctx.getImageData(Math.floor(x*world.pixel)-half,
+            Math.floor(y*world.pixel)-half,2*half,2*half).data;
+        }
+        const a=patch(false),b=patch(true);
+        let count=0;
+        for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])>4)count++;
+        return count;
+      };
+      const result=[changes(78,23),changes(78,-23)];
+      for(const lat of [23,-23]){
+        world.moveTo(78,lat,30,false);
+        world.moving=false;
+        result.push(changes(78,lat));
+      }
+      world.reset(false);
+      world.draw();
+      return result;
+    });
+    assert.ok(coverage[0]>5 && coverage[1]===0 && coverage[2]>100 && coverage[3]===0,
+      "Expected roads in India only, saw "+coverage);
     await snap("layers");
     await press("#layers");
     for (let n=1; n<=5; n++) {
@@ -78,6 +107,8 @@ async function play(browser, url, mobile) {
         await page.reload();
         await find(next).waitFor();
         await photoReady();
+        assert.ok(await find("#layers use").evaluate(el=>el.getBBox().width>0));
+        assert.ok(await find('[data-action="share"] use').evaluate(el=>el.getBBox().width>0));
         assert.match(await find("#postcard").textContent(), /Fushimi Inari/);
         await snap("answer");
         await press("#postcard");

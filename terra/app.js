@@ -1,6 +1,16 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const icon=name=>`<svg class="ic" aria-hidden="true"><use href="icons.svg#i-${name}"></use></svg>`;
+const icon=name=>`<svg class="ic" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+// External SVG <use> references can bypass the offline cache in Chromium.
+async function loadIcons(){
+  const source=await (await fetchOK('icons.svg')).text();
+  const sprite=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
+  sprite.setAttribute('width','0');
+  sprite.setAttribute('height','0');
+  sprite.setAttribute('aria-hidden','true');
+  sprite.style.position='absolute';
+  document.body.prepend(sprite);
+}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const number=n=>Math.round(n).toLocaleString('en-US');
 const dist=d=>d<1?number(d*1000)+' m':number(d)+' km';
@@ -328,7 +338,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&activated
 async function start(){
   for(const elem of document.querySelectorAll('[data-icon]'))elem.outerHTML=icon(elem.dataset.icon);
   makeRose();
-  const [[c,all]]=await Promise.all([fetchOK('data/places.json').then(r=>r.json()),loadAtlas()]);
+  const [[c,all]]=await Promise.all([fetchOK('data/places.json').then(r=>r.json()),loadAtlas(),loadIcons()]);
   countries=c;places=all.map(([name,code,x,y,kind,level],id)=>({name,code,id,pos:[x,y],kind,level}));
   try{
     const saved=JSON.parse(localStorage.getItem(key));
