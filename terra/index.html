@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081624">
+<meta name="description" content="Explore the world by pinning cities, landmarks, mountains and natural wonders. Play unlimited geography rounds and practice your misses.">
+<title>TerraInstinct · A geography game by Prakhar Pandey</title>
+<meta name="author" content="Prakhar Pandey">
+<link rel="canonical" href="https://p-prakhar.github.io/terra/">
+<link rel="author" href="https://p-prakhar.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Prakhar Pandey">
+<meta property="og:title" content="TerraInstinct · How close can you get?">
+<meta property="og:description" content="Drop a pin on the world map. Five places per set, 25,000 points up for grabs. Play as often as you like.">
+<meta property="og:url" content="https://p-prakhar.github.io/terra/">
+<meta property="og:image" content="https://p-prakhar.github.io/terra/preview.jpg">
+<meta property="og:image:secure_url" content="https://p-prakhar.github.io/terra/preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TerraInstinct by Prakhar Pandey. A gold pin marks a location on the world map.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="TerraInstinct · How close can you get?">
+<meta name="twitter:description" content="A geography game by Prakhar Pandey. Pin five places on the map, then try to beat your score.">
+<meta name="twitter:image" content="https://p-prakhar.github.io/terra/preview.jpg">
+<meta name="twitter:image:alt" content="TerraInstinct by Prakhar Pandey. A gold pin marks a location on the world map.">
+<link rel="icon" href="brand.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="data/terrain.webp" as="image">
+<link rel="preload" href="fonts/SpaceGrotesk_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="map.js" defer></script>
+<script src="game.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+ <div class="brand"><img width="40" height="40" src="brand.svg" alt="">
+  <div class="wordmark">TerraInstinct<a class="creator" href="https://p-prakhar.github.io/">Made by <span>Prakhar Pandey</span></a></div>
+ </div>
+ <nav aria-label="Game">
+  <button data-action="play" class="active" aria-current="page"><i data-icon="gamepad-2"></i>Play</button>
+  <button data-action="review"><i data-icon="rotate-ccw"></i>Review<span id="reviewCount" hidden></span></button>
+  <button data-action="stats"><i data-icon="chart-no-axes-column"></i>Stats</button>
+ </nav>
+ <div class="utilities">
+  <button class="icon" title="Share game" aria-label="Share game" data-action="share"><i data-icon="share-2"></i></button>
+  <button class="icon" title="How to play" aria-label="How to play" data-action="help"><i data-icon="circle-help"></i></button>
+  <button class="icon" title="Sound" aria-label="Sound" data-action="audio" id="audio"><i data-icon="volume-2"></i></button>
+  <button class="icon" title="Game settings" aria-label="Game settings" data-action="settings"><i data-icon="settings"></i></button>
+ </div>
+</header>
+<main>
+ <canvas id="world" tabindex="0" role="application" aria-label="World map. Tap to place a pin. Use arrows to move a pin and plus or minus to zoom. Press Enter to confirm."></canvas>
+ <div class="shade"></div>
+ <section id="question" aria-live="polite" aria-atomic="true">
+  <div class="eyebrow" id="kind">Find the city</div>
+  <h1 id="name">Kyoto</h1>
+  <div id="region"><span class="jp"></span> Japan</div>
+ </section>
+ <aside class="round corner"><div class="caption" id="roundLabel">Round</div><div class="roundRow"><b id="round">1</b><span id="total">/ 5</span></div><div id="steps"></div></aside>
+ <aside class="score corner"><div class="caption">Score</div><div class="scoreRow"><i data-icon="star"></i><b id="points">0</b><small>pts</small></div></aside>
+ <div class="leftTools">
+  <button data-action="fit" id="rose" title="Reset map view" aria-label="Reset map view"></button>
+  <button id="mode" data-action="settings" class="glass"><i data-icon="sliders-horizontal"></i><span id="modeLabel">Mixed · Medium</span></button>
+ </div>
+ <div class="mapTools">
+  <button class="glass icon" id="layers" title="Map layers" aria-label="Map layers" aria-expanded="false" data-action="layers"><i data-icon="layers"></i></button>
+  <div class="glass zoom"><button class="icon" title="Zoom in (+)" aria-label="Zoom in" data-action="plus"><i data-icon="plus"></i></button><button class="icon" title="Zoom out (−)" aria-label="Zoom out" data-action="minus"><i data-icon="minus"></i></button></div>
+  <button class="glass icon" aria-label="Fit world" title="Fit world (0)" data-action="fit"><i data-icon="scan"></i></button>
+ </div>
+ <div id="layerPanel" class="glass" hidden></div>
+ <div id="dock" class="glass" aria-live="polite"></div>
+ <div id="toast" role="status" hidden></div>
+ <div id="load" role="status">Preparing the atlas…</div>
+</main>
+<dialog id="modal" aria-labelledby="title">
+ <div class="dialogHead"><h2 id="title"></h2><button class="icon" data-action="close" aria-label="Close"><i data-icon="x"></i></button></div>
+ <div id="inside"></div>
+</dialog>
+<noscript>Enable JavaScript to play TerraInstinct.</noscript>
+</body>
+</html>

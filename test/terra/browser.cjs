@@ -1,0 +1,94 @@
+// A real loopback origin lets Chrome install the game worker and reload offline.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+
+const types = {
+  ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css",
+  ".json":"application/json", ".webmanifest":"application/manifest+json",
+  ".svg":"image/svg+xml", ".png":"image/png", ".webp":"image/webp", ".ttf":"font/ttf",
+};
+
+function serve(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  const file = url.pathname === "/terra/" ? "/terra/index.html" : url.pathname;
+  if (!/^\/terra\/[\w./-]+$/.test(file) || file.includes("..")) {
+    return res.writeHead(404).end();
+  }
+  fs.readFile(path.join("_site",file), (error, data) => {
+    if (error) return res.writeHead(404).end();
+    res.writeHead(200, {"Content-Type":types[path.extname(file)] || "application/octet-stream"});
+    res.end(data);
+  });
+}
+
+async function play(browser, url, mobile) {
+  const context = await browser.newContext({
+    viewport: mobile ? {width:390, height:844} : {width:1320, height:900},
+    hasTouch: mobile, isMobile: mobile, reducedMotion:"reduce",
+  });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const find = selector => page.locator(selector);
+    const press = selector => mobile ? find(selector).tap() : find(selector).click();
+    const next = '#dock [data-action="next"]';
+    const guess = '#dock [data-action="guess"]';
+    const variant = mobile ? "phone" : "desktop";
+    await page.addInitScript(useShare => {
+      Object.defineProperty(navigator, "share", {value: useShare ? async data => { window.shared = data.url; } : undefined});
+      Object.defineProperty(navigator, "clipboard", {value: {writeText: async text => { window.shared = text; }}});
+    }, mobile);
+    await page.goto(url);
+    await find(guess).waitFor();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), url);
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await find("#name").textContent(), "Kyoto");
+    assert.equal(await find("a.creator").innerText(), "Made by Prakhar Pandey");
+    assert.equal(await find("a.creator").getAttribute("href"), "https://p-prakhar.github.io/");
+    assert.ok(await find("header").evaluate(el => el.scrollWidth <= innerWidth));
+    await page.screenshot({path:"proofs/"+variant+"-terra.png"});
+    await press('[data-action="share"]');
+    assert.equal(await page.evaluate(() => window.shared), "https://p-prakhar.github.io/terra/");
+    await press('[data-action="help"]');
+    assert.equal(await find('.credits a').last().getAttribute("href"),
+      "https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra");
+    await press('.dialogHead [data-action="close"]');
+    for (let n=1; n<=5; n++) {
+      assert.equal(await find("#round").textContent(), String(n));
+      await press("#world");
+      await press(guess);
+      await find(next).waitFor();
+      if (n===1) {
+        await context.setOffline(true);
+        await page.reload();
+        await find(next).waitFor();
+        await press('nav [data-action="review"]');
+        assert.match(await find("#historyList").textContent(), /Kyoto/);
+        await press('.dialogHead [data-action="close"]');
+      }
+      await press(next);
+    }
+    assert.equal(await find("#title").textContent(), "Set complete");
+    assert.equal(await find("#inside .historyRow").count(), 5);
+    await press('[data-action="again"]');
+    await find(guess).waitFor();
+    assert.equal(await find("#round").textContent(), "1");
+    assert.deepEqual(errors, []);
+    console.log(variant, "TerraInstinct sharing, review, offline play and replay passed");
+  } finally { await context.close(); }
+}
+
+module.exports = async browser => {
+  const server = http.createServer(serve);
+  await new Promise((resolve,reject) => server.once("error",reject).listen(0,"127.0.0.1",resolve));
+  try {
+    const url = "http://127.0.0.1:"+server.address().port+"/terra/";
+    await play(browser,url,false);
+    await play(browser,url,true);
+  } finally { server.close(); }
+};

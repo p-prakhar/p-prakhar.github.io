@@ -1,0 +1,6 @@
+{
+ "id":"./","name":"TerraInstinct","short_name":"TerraInstinct",
+ "description":"Unlimited world map practice with spaced review.",
+ "start_url":"./","scope":"./","display":"standalone","theme_color":"#081624","background_color":"#061a2c",
+ "icons":[{"src":"icon-192.png","type":"image/png","sizes":"192x192"},{"src":"icon-512.png","type":"image/png","sizes":"512x512","purpose":"any maskable"}]
+}
