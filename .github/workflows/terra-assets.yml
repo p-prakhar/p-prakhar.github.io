@@ -1,0 +1,32 @@
+name: Prepare TerraInstinct atlas
+on:
+  push:
+    branches: [feature/terra-roads]
+    paths:
+      - 'docs/terra/**'
+      - '.github/workflows/terra-assets.yml'
+permissions:
+  contents: read
+jobs:
+  atlas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read Natural Earth 5.0.0 world roads
+        run: |
+          mkdir -p atlas
+          curl --retry 2 --max-time 70 -fsSL -o roads.geojson https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_10m_roads.geojson
+          test "$(git hash-object roads.geojson)" = 6f294f88d319791af216bcc394aed19a6b0148d6
+          mv roads.geojson atlas/
+      - name: Prepare landmark thumbnails and credit records
+        if: always()
+        run: python3 -u docs/terra/photos.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-sources
+          path: atlas/
+          retention-days: 1
