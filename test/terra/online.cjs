@@ -30,7 +30,7 @@ module.exports=async (browser,url)=>{
       const details=await page.evaluate(()=>({
         status:stream.status,tiles:stream.tiles.length,
         terrain:stream.tiles.filter(t=>t.terrain).length,
-        roads:stream.tiles.filter(t=>t.roads?.some(Boolean)).length,
+        roads:stream.tiles.filter(t=>t.roads?.lines.some(Boolean)).length,
         coverage:stream.tiles.filter(t=>!!t.roads).length
       }));
       await shot(name);

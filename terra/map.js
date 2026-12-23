@@ -184,8 +184,9 @@ class World {
     }
     c.strokeStyle=this.heat?'#476a76':'rgba(175,234,226,.60)';
     c.lineWidth=(this.heat?.35:resolution>12?.87:.56)/resolution;c.stroke(land);
-    if(layers.borders&&!this.heat){c.strokeStyle='rgba(12,42,52,.83)';c.lineWidth=(resolution>16?1.1:.81)/resolution;c.stroke(borders)}
     c.fillStyle=this.heat?'#061a2c':'#164769';c.fill(water,'evenodd');
+    if(resolution>=24&&layers.terrain&&layers.roads)this.stream?.combined(c,resolution);
+    if(layers.borders&&!this.heat){c.strokeStyle='rgba(12,42,52,.83)';c.lineWidth=(resolution>16?1.1:.81)/resolution;c.stroke(borders)}
   }
   cachedLand(){
     const key=[this.layers.terrain,this.layers.borders,!!(this.layers.roads&&atlas.roads),this.s<6].join(':');
@@ -243,6 +244,7 @@ class World {
       else{c.save();c.translate(ox,y0);c.scale(s,sy);this.paintLand(c,detail,s);c.restore()}
       if(!this.heat&&layers.roads&&s>=6){
         c.save();c.translate(ox,y0);c.scale(s,sy);
+        if(cached&&s>=24&&layers.terrain)this.stream?.combined(c,s);
         const fallback=()=>{if(atlas.roads)this.paintRoads(c,s,ox,y0)};
         if(this.stream)this.stream.roads(c,s,fallback);
         else fallback();

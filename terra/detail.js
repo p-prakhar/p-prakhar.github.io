@@ -63,9 +63,9 @@ class MapStream {
     if(this.slow>=2&&link.quality>1)link.quality=1;
     return link;
   }
-  stop(){
+  stop(keepView=false){
     this.key='';
-    this.tiles=[];
+    if(!keepView)this.tiles=[];
     this.queue=[];
     clearTimeout(this.delay);
     clearTimeout(this.retry);
@@ -73,7 +73,7 @@ class MapStream {
     this.running.clear();
   }
   setStatus(value){
-    const visible=this.tiles.some(t=>t.terrain)+'/'+this.tiles.some(t=>t.roads?.some(Boolean));
+    const visible=this.tiles.some(t=>t.terrain)+'/'+this.tiles.some(t=>t.roads);
     if(this.status!==value||this.visible!==visible){
       this.status=value;
       this.visible=visible;
@@ -86,12 +86,12 @@ class MapStream {
     const idle=mapMode!=='dynamic'?'Built-in map':reason?reason+' · built-in map':
       !terrain&&!roads?'Turn on roads or terrain':view.s<24?'Zoom in for more detail':'';
     if(idle||document.hidden){
-      if(this.key)this.stop();
+      if(this.key||this.tiles.length)this.stop();
       this.setStatus(idle);
       return;
     }
     if(view.moving){
-      if(this.key)this.stop();
+      if(this.key)this.stop(true);
       this.setStatus('Zooming or moving');
       return;
     }
@@ -161,7 +161,7 @@ class MapStream {
       }
       if(elapsed>2200)this.slow++;
       else if(elapsed>60)this.slow=Math.max(0,this.slow-1);
-      const data=layer==='roads'?roadPaths(buffer,tile):await reliefImage(buffer,tile);
+      const data=layer==='roads'?vectorPaths(buffer,tile):await reliefImage(buffer,tile);
       if(signal.aborted)throw Error('View changed');
       tile[layer]=data;
       this.cache.set(id,data);
@@ -187,13 +187,28 @@ class MapStream {
     const alpha=c.globalAlpha;
     c.globalAlpha=.90;
     for(const t of this.tiles){
-      if(t.terrain)c.drawImage(t.terrain,t.west-overlap,-t.north-overlap,
+      if(t.terrain&&!t.roads)c.drawImage(t.terrain,t.west-overlap,-t.north-overlap,
         t.span+2*overlap,t.north-t.south+2*overlap);
     }
     c.globalAlpha=alpha;
   }
+  // Once both sources arrive, use the matching shorelines instead of the
+  // offline atlas's simplified lake shapes. Clip vector buffers at tile edges.
+  combined(c,s){
+    const overlap=.4/s;
+    for(const t of this.tiles){
+      if(!t.terrain||!t.roads)continue;
+      const h=t.north-t.south;
+      c.drawImage(t.terrain,t.west-overlap,-t.north-overlap,t.span+2*overlap,h+2*overlap);
+      if(t.roads.water){
+        c.save();
+        c.beginPath();c.rect(t.west-overlap,-t.north-overlap,t.span+2*overlap,h+2*overlap);
+        c.clip();c.fillStyle='#12476a';c.fill(t.roads.water);c.restore();
+      }
+    }
+  }
   roads(c,s,fallback){
-    const visible=this.tiles.filter(t=>t.roads?.some(Boolean));
+    const visible=this.tiles.filter(t=>t.roads);
     if(!visible.length){fallback();return}
     // Remove the generalized roads just where replacement lines are ready.
     const rect=t=>c.rect(t.west,-t.north,t.span,t.north-t.south);
@@ -204,7 +219,7 @@ class MapStream {
     for(const t of visible){
       c.save();c.beginPath();rect(t);c.clip();
       for(let i=3;i>=0;i--){
-        const path=t.roads[i];
+        const path=t.roads.lines[i];
         if(!path)continue;
         const width=[1.9,1.36,.86,.56][i]*clamp(s*t.span/300,.72,1.28);
         c.strokeStyle='#231909aa';c.lineWidth=(width+.85)/s;c.stroke(path);

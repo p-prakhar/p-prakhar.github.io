@@ -51,7 +51,7 @@ function speedText(){
 }
 function updateMapInfo(){
   const active=db.settings.mapMode==='dynamic';
-  const roads=active&&stream.tiles.some(t=>t.roads?.some(Boolean));
+  const roads=active&&stream.tiles.some(t=>t.roads);
   const terrain=active&&stream.tiles.some(t=>t.terrain);
   $('tileCredits').hidden=!roads&&!terrain;
   $('roadCredits').hidden=!roads;
@@ -85,7 +85,7 @@ function setMapMode(settings,mode){
 function applyMapMode(mode){
   setMapMode(db.settings,mode);
   closeModal();syncUI();save();
-  if(mode==='dynamic')toast(stream.link().reason||'Zoom in for more detail');
+  if(mode==='dynamic')toast(stream.link().reason||(world.s<24?'Zoom in for more detail':'Dynamic map enabled'));
 }
 function terrainCredits(){
   show('sources','Terrain credits',`<p>Shaded relief is calculated from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles on AWS</a>.</p>
@@ -343,6 +343,7 @@ const actions={
   guess,next:advance,
   undo:()=>{if(result())return;session().pin=world.pin=null;world.schedule();dock();save()},
   layers:()=>{
+    $('toast').hidden=true;
     const panel=$('layerPanel');
     panel.hidden=!panel.hidden;
     $('layers').setAttribute('aria-expanded',!panel.hidden);

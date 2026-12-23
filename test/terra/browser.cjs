@@ -196,5 +196,6 @@ module.exports = async browser => {
     }
     await play(browser,url,false);
     await play(browser,url,true);
+    await require("./adaptive.cjs")(browser,url);
   } finally { server.close(); }
 };

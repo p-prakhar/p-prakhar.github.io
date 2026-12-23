@@ -27,9 +27,9 @@ function visibleTiles(w,quality){
   return [];
 }
 
-// Read just the line geometry and road class in the OpenMapTiles transportation
-// layer. Other layers (in particular place names) never reach the map.
-function roadPaths(buffer,tile){
+// Read road classes and water outlines from the same OpenMapTiles response.
+// No place names or label layers reach the canvas.
+function vectorPaths(buffer,tile){
   const bytes=new Uint8Array(buffer),text=new TextDecoder();
   const invalid=()=>{throw Error('Invalid vector tile')};
   function integer(reader){
@@ -60,13 +60,15 @@ function roadPaths(buffer,tile){
   }
   const str=r=>text.decode(bytes.subarray(r.at,r.end));
   const levels={motorway:0,trunk:0,primary:1,secondary:1,tertiary:2,minor:2,busway:2,service:3};
-  const paths=[null,null,null,null];
-  function line(range,tier,extent){
-    const p=paths[tier]??=new Path2D(),r={...range};
+  const lines=[null,null,null,null];
+  let water;
+  function draw(range,p,extent){
+    const r={...range};
     const delta=()=>{const u=integer(r);return (u>>>1)^-(u&1)};
     let a=0,b=0;
     while(r.at<r.end){
       const command=integer(r),op=command&7,count=command>>>3;
+      if(op===7&&count===1){p.closePath();continue}
       if((op!==1&&op!==2)||!count||count>(r.end-r.at)/2)invalid();
       for(let i=0;i<count;i++){
         a+=delta();b+=delta();
@@ -81,13 +83,13 @@ function roadPaths(buffer,tile){
     let name='',extent=4096;
     fields(range,(k,v)=>{
       if(k===1)name=str(v);
-      if(name!=='transportation'&&name!=='')return;
+      if(name!=='transportation'&&name!=='water'&&name!=='')return;
       if(k===2)features.push(v);
       if(k===3)keys.push(str(v));
       if(k===4)values.push(v);
       if(k===5)extent=v;
     });
-    if(name!=='transportation')return;
+    if(name!=='transportation'&&name!=='water')return;
     if(!(extent>0&&extent<=65536))invalid();
     const classKey=keys.indexOf('class'),classes=values.map(v=>{
       let tier;
@@ -101,18 +103,22 @@ function roadPaths(buffer,tile){
         if(k===3)type=v;
         if(k===4)geometry=v;
       });
+      if(name==='water'){
+        if(type===3&&geometry)draw(geometry,water??=new Path2D(),extent);
+        continue;
+      }
       if(type!==2||!tags||!geometry)continue;
       while(tags.at<tags.end){
         const field=integer(tags),value=integer(tags);
         if(field===classKey){
           const tier=classes[value];
-          if(Number.isInteger(tier)&&(tier<3||tile.z>=12))line(geometry,tier,extent);
+          if(Number.isInteger(tier)&&(tier<3||tile.z>=12))draw(geometry,lines[tier]??=new Path2D(),extent);
           break;
         }
       }
     }
   });
-  return paths;
+  return {lines,water};
 }
 
 // Mapzen Terrarium encodes height in metres as R*256 + G + B/256 - 32768.
