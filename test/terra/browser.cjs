@@ -38,6 +38,9 @@ async function play(browser, url, mobile) {
     const next = '#dock [data-action="next"]';
     const guess = '#dock [data-action="guess"]';
     const variant = mobile ? "phone" : "desktop";
+    const snap = name => page.screenshot({path:"proofs/"+variant+"-terra-"+name+".png"});
+    const photoReady = () => page.waitForFunction(() => document.querySelector("#postcard img")?.naturalWidth > 0);
+    const close = '.dialogHead [data-action="close"]';
     await page.addInitScript(useShare => {
       Object.defineProperty(navigator, "share", {value: useShare ? async data => { window.shared = data.url; } : undefined});
       Object.defineProperty(navigator, "clipboard", {value: {writeText: async text => { window.shared = text; }}});
@@ -57,7 +60,43 @@ async function play(browser, url, mobile) {
     await press('[data-action="help"]');
     assert.equal(await find('.credits a').last().getAttribute("href"),
       "https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra");
-    await press('.dialogHead [data-action="close"]');
+    await press(close);
+    await press("#layers");
+    const roads = '#layerPanel [data-option="roads"]';
+    assert.equal(await find(roads).isChecked(),false);
+    await press(roads);
+    await page.waitForFunction(() => !!atlas.roads);
+    // Exercise both the cached overview and the viewport-culled detail
+    // renderer. The mirrored area south of India is open ocean.
+    const coverage = await page.evaluate(() => {
+      const changes = (lon,lat) => {
+        const [x,y]=world.locate([lon,lat]);
+        const half=Math.floor(world.s*4*world.pixel);
+        function patch(enabled) {
+          world.layers.roads=enabled;
+          world.draw();
+          return world.ctx.getImageData(Math.floor(x*world.pixel)-half,
+            Math.floor(y*world.pixel)-half,2*half,2*half).data;
+        }
+        const a=patch(false),b=patch(true);
+        let count=0;
+        for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])>4)count++;
+        return count;
+      };
+      const result=[changes(78,23),changes(78,-23)];
+      for(const lat of [23,-23]){
+        world.moveTo(78,lat,30,false);
+        world.moving=false;
+        result.push(changes(78,lat));
+      }
+      world.reset(false);
+      world.draw();
+      return result;
+    });
+    assert.ok(coverage[0]>5 && coverage[1]===0 && coverage[2]>100 && coverage[3]===0,
+      "Expected roads in India only, saw "+coverage);
+    await snap("layers");
+    await press("#layers");
     for (let n=1; n<=5; n++) {
       assert.equal(await find("#round").textContent(), String(n));
       await press("#world");
@@ -67,9 +106,22 @@ async function play(browser, url, mobile) {
         await context.setOffline(true);
         await page.reload();
         await find(next).waitFor();
+        await photoReady();
+        assert.ok(await find("#layers use").evaluate(el=>el.getBBox().width>0));
+        assert.ok(await find('[data-action="share"] use').evaluate(el=>el.getBBox().width>0));
+        assert.match(await find("#postcard").textContent(), /Fushimi Inari/);
+        await snap("answer");
+        await press("#postcard");
+        await press('[data-action="focusPlace"]');
+        await page.waitForFunction(() => !!atlas.roads && !world.moving && world.s >= 40);
+        await snap("roads");
+        await press("#layers");
+        assert.ok(await find(roads).isChecked());
+        await press(roads);
+        await press("#layers");
         await press('nav [data-action="review"]');
         assert.match(await find("#historyList").textContent(), /Kyoto/);
-        await press('.dialogHead [data-action="close"]');
+        await press(close);
       }
       await press(next);
     }
@@ -78,8 +130,53 @@ async function play(browser, url, mobile) {
     await press('[data-action="again"]');
     await find(guess).waitFor();
     assert.equal(await find("#round").textContent(), "1");
+    const play = 'nav [data-action="play"]', photos = 'nav [data-action="photos"]';
+    const regular = await find("#name").textContent();
+    await press(photos);
+    await photoReady();
+    await snap("quiz");
+    await press("#postcard");
+    assert.equal(await find("#title").textContent(),"Where is this landmark?");
+    await find(".photoLarge").evaluate(img => img.decode());
+    await snap("photo");
+    await press(close);
+    await press("#world");
+    const saved = await find(".pininfo").textContent();
+    await press(play);
+    assert.equal(await find("#name").textContent(),regular);
+    await press(photos);
+    await page.reload();
+    await photoReady();
+    assert.equal(await find(".pininfo").textContent(),saved);
+    const seen = new Set();
+    for(let i=0; i<5; i++){
+      await photoReady();
+      assert.equal(await find("#name").textContent(),"");
+      assert.equal(await find("#region").textContent(),"");
+      if(i)await press("#world");
+      await press(guess);
+      await find(next).waitFor();
+      const name = await find("#name").textContent();
+      assert.ok(name && await find("#region").textContent());
+      seen.add(name);
+      if(!i){
+        await press("#postcard");
+        assert.equal(await find("#title").textContent(),name);
+        assert.match(await find("figcaption a").first().getAttribute("href"),/^https:\/\/commons\.wikimedia\.org\//);
+        await find(".photoLarge").evaluate(img => img.decode());
+        await snap("postcard");
+        await press(close);
+      }
+      await press(next);
+    }
+    assert.equal(seen.size,5);
+    await press('[data-action="again"]');
+    await photoReady();
+    assert.equal(await find(photos).getAttribute("aria-current"),"page");
+    await press(play);
+    assert.equal(await find("#name").textContent(),regular);
     assert.deepEqual(errors, []);
-    console.log(variant, "TerraInstinct sharing, review, offline play and replay passed");
+    console.log(variant, "TerraInstinct road layer, photo quiz, saved sets, offline review and replay passed");
   } finally { await context.close(); }
 }
 

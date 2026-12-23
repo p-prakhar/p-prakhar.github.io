@@ -346,3 +346,94 @@ h1{overflow-wrap:anywhere}
 @media(max-width:359px),(min-width:651px) and (max-width:714px){.utilities #audio{display:none}}
 @media(max-height:500px){.wordmark{gap:0}.creator{font-size:.75rem}}
 @media(max-height:500px) and (max-width:645px){.creator{display:none}}
+
+/* Keep all four modes within reach, including on narrow phones. */
+nav{gap:clamp(12px,2.25vw,38px)}
+@media(min-width:651px) and (max-width:930px){
+  nav{gap:9px}
+  nav button{padding:0 4px;gap:5px}
+}
+@media(min-width:651px) and (max-width:795px){
+  nav button .ic{display:none}
+  nav{gap:6px}
+}
+@media(max-width:650px) and (min-height:501px){
+  nav{width:min(100%,430px);justify-content:space-evenly;gap:0}
+  nav button{padding:0 3px;gap:5px}
+  #reviewCount{position:absolute;right:-8px;top:1px}
+}
+@media(max-width:365px){nav button .ic{display:none}}
+@media(max-height:500px) and (max-width:790px){
+  nav{gap:6px}
+  nav button{padding:0 3px}
+  nav button .ic{display:none}
+}
+@media(max-height:500px) and (max-width:645px){
+  nav{gap:2px;position:static;transform:none;height:100%;width:auto}
+  header{gap:6px}
+}
+@media(max-height:500px) and (max-width:455px){
+  .brand,.utilities #audio,.utilities [data-action=share]{display:none}
+}
+.layerHint{font-size:.8rem;color:#adc4d8;margin:0 0 10px;padding-top:7px;border-top:1px solid var(--line)}
+.switchrow:has([data-option=roads])::before{content:"";width:18px;height:3px;transform:rotate(-25deg);border:1px solid #4b3825;background:#ffca67;border-radius:2px;margin-right:-10px}
+.switchrow input{margin-left:auto}
+#layerPanel{max-height:calc(100% - 52px);overflow:auto}
+@media(max-height:500px){#layerPanel .switchrow{min-height:37px}#layerPanel{bottom:10px;max-height:calc(100% - 20px)}}
+
+/* The photo is the whole question. After scoring, leave the map in view. */
+.picture #name,.picture #region,.answered #kind{display:none}
+#postcard{
+  position:relative;pointer-events:auto;color:#f5faff;background:#081c2ef5;
+  border:1px solid #8ab5d25c;border-radius:13px;box-shadow:0 4px 20px #0013246b;
+  text-align:left;line-height:1.28;transition:border-color .15s
+}
+#postcard:hover,#postcard:focus-visible{border-color:var(--gold)}
+.picture #postcard{
+  height:clamp(82px,13.5vh,156px);min-width:100px;max-width:235px;
+  padding:4px;overflow:hidden;background:#e7e3d7;border:0;border-radius:9px
+}
+.picture #postcard img{height:100%;max-width:100%;object-fit:contain;border-radius:6px;background:#0c2032}
+.picture #postcard .ic{position:absolute;bottom:7px;right:7px;border-radius:6px;background:#03121ad9;padding:5px;width:27px;height:27px}
+.answered #postcard{gap:10px;margin-top:4px;padding:5px 12px 5px 5px;min-height:48px;max-width:min(420px,90%);font-size:.94rem;font-weight:400}
+.answered #postcard img{width:74px;height:50px;border-radius:8px;object-fit:cover;flex:none}
+.answered #postcard span{min-width:0;text-wrap:pretty;color:#d6e5f2}
+.answered #postcard b{display:block;color:white;margin-bottom:2px}
+.answered #postcard .ic:first-child{width:26px;height:26px;color:var(--gold);margin-left:6px;stroke-width:1.5}
+.answered #postcard .ic:last-child{width:16px;height:16px;color:#b8cddd}
+#question.answered{gap:4px;top:clamp(12px,2.8vh,42px)}
+#question.answered h1{font-size:clamp(1.7rem,4.5vh,3rem);line-height:1.08}
+#question.answered #region{font-size:1rem}
+.photoFrame{margin:0 0 12px}
+.photoLarge{width:100%;max-height:46vh;object-fit:contain;display:block;background:#061a2c;border-radius:12px}
+.photoFrame figcaption{color:#a8bed1;font-size:.78rem;line-height:1.45;margin-top:8px;overflow-wrap:anywhere}
+.photoFrame a{color:#c7dded;text-underline-offset:3px}
+#inside p.memory{color:#fff;font-size:1.07rem;line-height:1.35}
+.anchor{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--mint);margin-top:12px}
+#inside p.coords{font-family:Mono,monospace;font-size:.82rem}
+@media(max-width:650px) and (min-height:501px){
+  .picture #postcard{height:clamp(86px,13.8vh,135px);max-width:54vw}
+  #question.answered{top:clamp(56px,8vh,80px);gap:3px}
+  #question.answered h1{font-size:clamp(1.07rem,5.8vw,1.85rem);max-width:56vw}
+  #question.answered h1.long{font-size:clamp(1.04rem,4.8vw,1.5rem)}
+  #question.answered h1.longer{font-size:clamp(.95rem,4.3vw,1.28rem)}
+  #question.answered #region{font-size:.92rem;max-width:56vw}
+  .answered #postcard{margin-top:7px;gap:8px;font-size:.87rem;max-width:min(92%,355px);padding:4px 10px 4px 4px}
+  .answered #postcard img{width:63px;height:46px}
+}
+@media(max-height:675px) and (min-height:501px){
+  #question.answered{gap:2px}
+  .answered #postcard{font-size:.8rem;margin-top:3px}
+  .answered #postcard img{height:37px;width:50px}
+  .picture #postcard{height:78px}
+}
+@media(max-height:500px){
+  #question.answered{top:7px;gap:1px}
+  #question.answered h1{font-size:1.3rem}
+  #question.answered #region{font-size:.78rem}
+  .answered #postcard{font-size:.78rem;margin-top:3px;gap:7px;min-height:30px;max-width:350px;padding:3px 6px}
+  .answered #postcard img{height:34px;width:45px}
+  .answered #postcard b{display:none}
+  .picture #postcard{height:70px;max-width:160px;padding:3px}
+  .picture #postcard .ic{width:21px;height:21px;padding:4px}
+}

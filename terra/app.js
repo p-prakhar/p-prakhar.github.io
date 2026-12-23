@@ -1,6 +1,16 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const icon=name=>`<svg class="ic" aria-hidden="true"><use href="icons.svg#i-${name}"></use></svg>`;
+const icon=name=>`<svg class="ic" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+// External SVG <use> references can bypass the offline cache in Chromium.
+async function loadIcons(){
+  const source=await (await fetchOK('icons.svg')).text();
+  const sprite=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
+  sprite.setAttribute('width','0');
+  sprite.setAttribute('height','0');
+  sprite.setAttribute('aria-hidden','true');
+  sprite.style.position='absolute';
+  document.body.prepend(sprite);
+}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const number=n=>Math.round(n).toLocaleString('en-US');
 const dist=d=>d<1?number(d*1000)+' m':number(d)+' km';
@@ -15,7 +25,20 @@ const flag=code=>code==='JP'?'<span class="jp" aria-hidden="true"></span>':`<spa
 const action=(name,txt,cls='primary')=>`<button class="${cls}" data-action="${name}">${txt}</button>`;
 const btn=(name,label,ic)=>`<button class="icon" title="${label}" aria-label="${label}" data-action="${name}">${icon(ic)}</button>`;
 const modal=$('modal'),key='terrainstinct.game.v1';
-const labels={borders:'Country borders',grid:'Coordinate grid',terrain:'Terrain relief',sound:'Sound effects'};
+const labels={borders:'Country borders',grid:'Coordinate grid',terrain:'Terrain relief',roads:'Road network',sound:'Sound effects'};
+function layerOptions(obj){
+  return toggles(['roads','borders','terrain','grid'],obj);
+}
+function refreshRoads(){
+  if(!db.settings.roads||atlas.roads)return;
+  loadRoads().then(()=>world.schedule()).catch(()=>{
+    if(!db.settings.roads)return;
+    db.settings.roads=false;
+    for(const input of document.querySelectorAll('[data-option="roads"]'))input.checked=false;
+    toast('Roads unavailable. Reconnect and try again.');
+    save();
+  });
+}
 const toggles=(list,obj)=>list.map(k=>`<label class="switchrow">${labels[k]}<input type="checkbox" role="switch" data-option="${k}" ${obj[k]?'checked':''}></label>`).join('');
 let db=initialState(),places=[],countries,world,heatmap,draft,activeDialog,activated=false,installPrompt,toastTimer,ctx,storageFail=false;
 const session=()=>db[db.mode],current=()=>places[session().ids[session().index]],result=()=>session().results[session().index];
@@ -47,24 +70,26 @@ function makeRose(){
 }
 function syncUI(){
   const {difficulty,category,sound}=db.settings;
-  $('modeLabel').textContent=db.mode==='study'?'Review':(CATEGORIES[category]||'Mixed')+' · '+LEVELS[difficulty-1];
+  $('modeLabel').textContent=db.mode==='study'?'Review':db.mode==='photos'?'Photos · '+LEVELS[db.settings.photoDifficulty-1]:(CATEGORIES[category]||'Mixed')+' · '+LEVELS[difficulty-1];
   $('mode').title='Game settings · '+$('modeLabel').textContent;
   $('mode').setAttribute('aria-label',$('mode').title);
   $('audio').innerHTML=icon(sound?'volume-2':'volume-x');$('audio').title=sound?'Mute sound':'Turn on sound';$('audio').setAttribute('aria-label',$('audio').title);
   const due=reviewDue(db).length;
   $('reviewCount').hidden=!due;$('reviewCount').textContent=due>99?'99+':due;
   for(const el of document.querySelectorAll('nav button')){
-    const active=el.dataset.action===(db.mode==='study'?'review':'play');
+    const active=el.dataset.action===({regular:'play',study:'review',photos:'photos'})[db.mode];
     el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
   }
-  world.layers=db.settings;world.schedule();
+  world.layers=db.settings;refreshRoads();world.schedule();
 }
 function showRound(){
   const s=session(),p=current();
-  $('kind').textContent='Find the '+KINDS[p.kind].toLowerCase();
-  $('name').textContent=p.name;
+  const mystery=db.mode==='photos'&&!result();
+  $('kind').textContent=mystery?'Pin the landmark':'Find the '+KINDS[p.kind].toLowerCase();
+  $('name').textContent=mystery?'':p.name;
   $('name').className=(p.name.length>=18?'longer':p.name.length>=9?'long':'')+' pop';
-  $('region').innerHTML=flag(p.code)+' '+esc(countries[p.code]);
+  $('region').innerHTML=mystery?'':flag(p.code)+' '+esc(countries[p.code]);
+  renderPostcard();
   $('roundLabel').textContent=db.mode==='study'?'Review':'Round';
   $('round').textContent=s.index+1;$('total').textContent='/ '+s.ids.length;
   $('points').textContent=number(totalScore(s));
@@ -116,8 +141,9 @@ function show(name,title,html,wide=false){
   modal.scrollTop=0;
 }
 function run(mode='regular',fresh=false){
+  closeLayers();
   closeModal();db.mode=mode;
-  if(fresh||!db[mode])db[mode]=newSet(db,places,mode==='study');
+  if(fresh||!db[mode])db[mode]=newSet(db,places,mode==='study',mode==='photos');
   if(!db[mode].ids.length){db[mode]=null;db.mode='regular'}
   showRound();
 }
@@ -171,31 +197,39 @@ function stats(){
 }
 function settings(){
   draft={...db.settings};
+  const photos=db.mode==='photos';
   const choice=(list,key,offset)=>`<div class="choices" id="${key}">${list.map((x,i)=>`<button data-field="${key}" data-value="${i+offset}" aria-pressed="${draft[key]===i+offset}">${x}</button>`).join('')}</div>`;
-  show('settings','Game settings',`<h3>Places</h3>${choice(['Mixed',...CATEGORIES],'category',-1)}
-  <h3>Difficulty</h3>${choice(LEVELS,'difficulty',1)}<p id="pool" class="note"></p>
-  <h3>Map & sound</h3>${toggles(['borders','grid','terrain','sound'],draft)}
+  const categories=photos?'':'<h3>Places</h3>'+choice(['Mixed',...CATEGORIES],'category',-1);
+  show('settings',photos?'Photo settings':'Game settings',`${categories}
+  <h3>Difficulty</h3>${choice(LEVELS,photos?'photoDifficulty':'difficulty',1)}<p id="pool" class="note"></p>
+  <h3>Map & sound</h3>${layerOptions(draft)}${toggles(['sound'],draft)}
   <p id="warning" class="note warn" hidden></p>
   <div class="actions">${action('close','Cancel','secondary')}${action('apply','Save settings')}</div>`);
   updateDraft();
 }
-function changedSet(){return draft.category!==db.settings.category||draft.difficulty!==db.settings.difficulty}
+function changedSet(){
+  return db.mode==='photos'?draft.photoDifficulty!==db.settings.photoDifficulty:
+    draft.category!==db.settings.category||draft.difficulty!==db.settings.difficulty;
+}
 function updateDraft(){
-  const size=poolFor(places,draft.category,draft.difficulty).length;
-  $('pool').textContent=number(size)+' places · '+['Familiar names and famous sights.','A mix of well-known and less familiar places.','Includes small towns and remote locations.'][draft.difficulty-1];
-  $('warning').hidden=!changedSet()||!(db.regular.results.length||db.regular.pin);
+  const photos=db.mode==='photos',set=photos?db.photos:db.regular;
+  const size=photos?photoPool(places,draft.photoDifficulty).length:poolFor(places,draft.category,draft.difficulty).length;
+  $('pool').textContent=photos?number(size)+' landmark photos · Tap a picture to see it full size.':number(size)+' places · '+['Familiar names and famous sights.','A mix of well-known and less familiar places.','Includes small towns and remote locations.'][draft.difficulty-1];
+  $('warning').hidden=!changedSet()||!(set.results.length||set.pin);
   $('warning').textContent='This starts a new set. Your past guesses stay in Stats.';
   modal.querySelector('[data-action="apply"]').textContent=changedSet()?'New set':'Save settings';
 }
 function help(){
   const tip=(ic,txt)=>`<div class="hintRow">${icon(ic)}<p>${txt}</p></div>`;
   show('help','How to play',tip('map-pin','<strong>Find the place at the top.</strong> Tap or click the map to drop a pin. Tap again to adjust it, then choose <strong>Guess</strong>.')+
-    tip('move','<strong>Drag to pan.</strong> Pinch, scroll or use + and − to zoom. The frame button fits the whole world. Use Layers to hide borders.')+
+    tip('landmark','<strong>Photos</strong> gives you five landmarks with the names and countries hidden. Tap a photo to enlarge it. Switch back to Play to resume your other set.')+
+    tip('move','<strong>Drag to pan.</strong> Pinch, scroll or use + and − to zoom. Turn on the road network in Layers and zoom in to see smaller roads.')+
+    tip('compass','<strong>After a guess, tap the clue</strong> to explore the area. Distances to nearby cities are measured in a straight line.')+
     tip('target','<strong>Get within 25 km for 5,000 points.</strong> Your pin is yellow. The answer is mint green. Scores decrease with distance.')+
     tip('infinity','<strong>Play as many sets as you like.</strong> Each has five places. Open Review for misses over 250 km, or change categories in Settings.')+
     `<details><summary>Keyboard controls</summary><p>Use the arrow keys to place or move a pin. Hold Shift for larger steps. + and − zoom, 0 resets the view, Enter confirms or advances, and Escape clears your pin.</p></details>
     <details><summary>Install on your phone</summary><p>In Chrome, open the browser menu and choose Install app or Add to Home screen. In Safari, use Share, then Add to Home Screen. Open it online once to cache the map.</p>${installPrompt?action('install','Install TerraInstinct','link'):''}</details>
-    <details><summary>Map & data credits</summary><p class="note">Natural Earth geography and populated places, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. Map lines and place centers are approximate. Landmarks and scenic locations use representative points.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>.</p></details>
+    <details><summary>Map, photo & data credits</summary><p class="note">Natural Earth geography, populated places and <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/">generalized roads</a>, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. These are approximate and intended for play. Landmark photographs from Wikimedia Commons. See <a href="licenses/photos.html" target="_blank" rel="noopener">all photographers and licenses</a>.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>.</p></details>
     <div class="credits"><span>Made by <a href="https://p-prakhar.github.io/">Prakhar Pandey</a></span><a href="https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra" target="_blank" rel="noopener noreferrer">Source on GitHub</a></div>
     ${action('close','Got it','primary wfull')}`);
 }
@@ -215,6 +249,24 @@ async function shareGame(){
 }
 const actions={
   share:shareGame,
+  postcard:openPostcard,
+  focusPlace:()=>{
+    closeModal();
+    if(result()){
+      world.defaultView=false;
+      world.moveTo(...current().pos,Math.max(45,world.fit*12));
+    }
+  },
+  photos:async()=>{
+    if(db.mode==='photos')return;
+    if(!photoPool(places,db.settings.photoDifficulty).length){
+      toast('Loading landmark photos…');
+      try{await openAlbum()}catch{toast('Photos unavailable. Reconnect and try again.');return}
+      if(modal.open||!$('load').hidden)return;
+      $('toast').hidden=true;
+    }
+    run('photos');
+  },
   play:()=>{if(db.mode!=='regular')run();else closeModal()},
   review:reviewDialog,stats,settings,help,close:closeModal,
   audio:()=>{db.settings.sound=!db.settings.sound;syncUI();save();tone([440,660])},
@@ -224,14 +276,14 @@ const actions={
     const panel=$('layerPanel');
     panel.hidden=!panel.hidden;
     $('layers').setAttribute('aria-expanded',!panel.hidden);
-    if(!panel.hidden)panel.innerHTML=toggles(['borders','terrain','grid'],db.settings);
+    if(!panel.hidden)panel.innerHTML=layerOptions(db.settings)+'<p class="layerHint">Zoom in for smaller roads</p>';
   },
   plus:()=>world.zoom(1.75),minus:()=>world.zoom(1/1.75),fit:()=>world.reset(true,true),
   apply:()=>{
     const reset=changedSet();db.settings=draft;
-    if(reset)run('regular',true);else{closeModal();syncUI();save()}
+    if(reset)run(db.mode==='photos'?'photos':'regular',true);else{closeModal();syncUI();save()}
   },
-  study:()=>run('study',true),resume:()=>run('study'),again:()=>run('regular',true),
+  study:()=>run('study',true),resume:()=>run('study'),again:()=>run(db.mode==='photos'?'photos':'regular',true),
   more:()=>{
     const start=$('historyList').children.length,end=Math.min(db.history.length,start+50);
     $('historyList').insertAdjacentHTML('beforeend',rows(db.history.slice(-end,-start).reverse().map(r=>({...r,showDate:true}))));
@@ -286,12 +338,19 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&activated
 async function start(){
   for(const elem of document.querySelectorAll('[data-icon]'))elem.outerHTML=icon(elem.dataset.icon);
   makeRose();
-  const [[c,all]]=await Promise.all([fetchOK('data/places.json').then(r=>r.json()),loadAtlas()]);
+  const [[c,all]]=await Promise.all([fetchOK('data/places.json').then(r=>r.json()),loadAtlas(),loadIcons()]);
   countries=c;places=all.map(([name,code,x,y,kind,level],id)=>({name,code,id,pos:[x,y],kind,level}));
   try{
     const saved=JSON.parse(localStorage.getItem(key));
     if(saved&&saved.regular?.ids.every(id=>places[id])&&saved[saved.mode])db=saved;
   }catch{}
+  db.settings={...baseOptions,...db.settings};
+  const photos=openAlbum();
+  if(db.mode==='photos'){
+    try{await photos}catch{db.mode='regular';toast('Photos unavailable. Your photo set is saved.')}
+  }else{
+    photos.then(()=>{if(activated&&result())renderPostcard()}).catch(()=>{});
+  }
   world=new World($('world'),{place:setPin,layers:db.settings});
   if(!db.regular)db.regular=newSet(db,places);
   activated=true;$('load').hidden=true;showRound();

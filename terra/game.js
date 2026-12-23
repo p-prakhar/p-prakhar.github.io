@@ -1,8 +1,8 @@
 'use strict';
 const DAY=86400000;
 const KINDS=['City','Landmark','Mountain','Natural feature'],CATEGORIES=['Cities','Landmarks','Mountains','Nature'],LEVELS=['Easy','Medium','Hard'];
-const baseOptions={difficulty:2,category:-1,borders:true,terrain:true,grid:true,sound:true};
-function initialState(){return {settings:{...baseOptions},review:{},history:[],total:0,best:0,regular:null,study:null,mode:'regular',recent:[]}}
+const baseOptions={difficulty:2,photoDifficulty:2,category:-1,borders:true,terrain:true,roads:false,grid:true,sound:true};
+function initialState(){return {settings:{...baseOptions},review:{},history:[],total:0,best:0,regular:null,photos:null,study:null,mode:'regular',recent:[]}}
 function scoreFor(km){
   return km<=25?5000:Math.min(4999,Math.round(5000*Math.exp(-(km-25)/1600)));
 }
@@ -25,13 +25,19 @@ function pick(a){return a[Math.floor(Math.random()*a.length)]}
 function poolFor(places,category,difficulty){
   return places.filter(p=>(category<0||p.kind===category)&&p.level<=difficulty);
 }
-function newSet(data,places,practice=false){
+function photoPool(places,level){
+  return places.filter(p=>p.kind===1&&p.photo&&p.level<=level);
+}
+function newSet(data,places,practice=false,photos=false){
   let ids=[];
   if(practice){
     const all=Object.keys(data.review).map(Number).sort((a,b)=>data.review[a].time-data.review[b].time);
     ids=[...new Set([...reviewDue(data),...all])].slice(0,5);
   }else{
-    const {category,difficulty}=data.settings,pool=poolFor(places,category,difficulty);
+    const {difficulty,photoDifficulty}=data.settings;
+    const category=photos?1:data.settings.category;
+    const pool=photos?photoPool(places,photoDifficulty):poolFor(places,category,difficulty);
+    if(pool.length<5)throw Error('Not enough places for a full set');
     const recent=new Set(data.recent.slice(-Math.min(100,Math.floor(pool.length*.6))));
     const due=reviewDue(data).find(id=>pool.includes(places[id])&&!data.recent.slice(-4).includes(id));
     const first=pool.find(p=>p.name==='Kyoto'&&p.code==='JP');
@@ -59,11 +65,11 @@ function recordGuess(data,places,now=Date.now()){
   const s=data[data.mode];
   if(!s.pin||s.results[s.index])return;
   const id=s.ids[s.index],km=kmBetween(s.pin,places[id].pos);
-  const row={id,pin:s.pin,km,points:scoreFor(km),date:now,practice:data.mode==='study'};
+  const row={id,pin:s.pin,km,points:scoreFor(km),date:now,practice:data.mode==='study',photo:data.mode==='photos'};
   s.results.push(row);data.total++;
   data.history.push(row);data.history=data.history.slice(-3000);
   data.recent.push(id);data.recent=data.recent.slice(-120);
   scheduleReview(data,id,km,now);
-  if(s.results.length===5&&data.mode==='regular')data.best=Math.max(data.best,totalScore(s));
+  if(s.results.length===5&&data.mode!=='study')data.best=Math.max(data.best,totalScore(s));
   return row;
 }

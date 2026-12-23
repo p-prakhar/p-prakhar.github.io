@@ -1,0 +1,842 @@
+[
+ {
+  "name": "Eiffel Tower",
+  "cue": "Picture the iron lattice beside the Seine in Paris.",
+  "author": "Benh LIEU SONG",
+  "license": "Public domain",
+  "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons_(cropped).jpg",
+  "offset": 0,
+  "length": 20754
+ },
+ {
+  "name": "Taj Mahal",
+  "cue": "Trace the Yamuna south from Delhi to the white dome in Agra.",
+  "author": "© Yann Forget / Wikimedia Commons, edited by Jim Carter",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Taj_Mahal_(Edited).jpeg",
+  "offset": 20754,
+  "length": 23258
+ },
+ {
+  "name": "Statue of Liberty",
+  "cue": "Find the small island between Manhattan and New Jersey.",
+  "author": "AskALotl",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Front_view_of_Statue_of_Liberty_(cropped).jpg",
+  "offset": 44012,
+  "length": 11402
+ },
+ {
+  "name": "Great Pyramid of Giza",
+  "cue": "Look west of the Nile, where Cairo meets the desert.",
+  "author": "Douwe C. van der Zee",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Great_Pyramid_of_Giza_-_Pyramid_of_Khufu.jpg",
+  "offset": 55414,
+  "length": 32242
+ },
+ {
+  "name": "Colosseum",
+  "cue": "The stone oval sits in Rome, halfway down Italy’s west side.",
+  "author": "FeaturedPics",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg",
+  "offset": 87656,
+  "length": 32112
+ },
+ {
+  "name": "Great Wall at Mutianyu",
+  "cue": "Follow Beijing north into the hills to find the wall.",
+  "author": "Velatrix",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_July_2006.JPG",
+  "offset": 119768,
+  "length": 43636
+ },
+ {
+  "name": "Machu Picchu",
+  "cue": "Look northwest of Cusco, high above a bend in the Urubamba.",
+  "author": "Draceane",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Machu_Picchu,_2023_(012).jpg",
+  "offset": 163404,
+  "length": 40388
+ },
+ {
+  "name": "Sydney Opera House",
+  "cue": "Match the white sails to Sydney Harbour on Australia’s east coast.",
+  "author": "Mfield, Matthew Field, http://www.photography.mattfield.com",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sydney_opera_house_side_view.jpg",
+  "offset": 203792,
+  "length": 22778
+ },
+ {
+  "name": "Big Ben",
+  "cue": "Find the clock tower at a bend in the Thames in London.",
+  "author": "Christian David",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster,_London.jpg",
+  "offset": 226570,
+  "length": 27106
+ },
+ {
+  "name": "Christ the Redeemer",
+  "cue": "Look up from Rio’s curved bays to the outstretched arms.",
+  "author": "Arne Müseler / www.arne-mueseler.com",
+  "license": "CC BY-SA 3.0 de",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Christ_the_Redeemer_-_Cristo_Redentor.jpg",
+  "offset": 253676,
+  "length": 57920
+ },
+ {
+  "name": "Burj Khalifa",
+  "cue": "Picture the needle above Dubai on the Persian Gulf.",
+  "author": "Laika ac",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Burj_Khalifa_(16260269606).jpg",
+  "offset": 311596,
+  "length": 17434
+ },
+ {
+  "name": "Parthenon",
+  "cue": "Find the hilltop columns in Athens, just inland from the Aegean.",
+  "author": "Steve Swayne",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Parthenon_in_Athens.jpg",
+  "offset": 329030,
+  "length": 39344
+ },
+ {
+  "name": "Chichén Itzá",
+  "cue": "Look inland on the Yucatán Peninsula, west of Cancún.",
+  "author": "Daniel Schwen",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Chichen_Itza_3.jpg",
+  "offset": 368374,
+  "length": 23462
+ },
+ {
+  "name": "Angkor Wat",
+  "cue": "Start at Cambodia’s big lake and head north to Siem Reap.",
+  "author": "Bjørn Christian Tørrissen",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Angkor_Wat.jpg",
+  "offset": 391836,
+  "length": 41456
+ },
+ {
+  "name": "Golden Gate Bridge",
+  "cue": "The red bridge spans the narrow mouth of San Francisco Bay.",
+  "author": "© Frank Schulenburg",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_as_seen_from_Battery_East.jpg",
+  "offset": 433292,
+  "length": 25540
+ },
+ {
+  "name": "Stonehenge",
+  "cue": "Think stone circle on open plains, west of London.",
+  "author": "garethwiscombe",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Stonehenge2007_07_30.jpg",
+  "offset": 458832,
+  "length": 25228
+ },
+ {
+  "name": "Hagia Sophia",
+  "cue": "Look where Istanbul’s historic peninsula meets the Bosporus.",
+  "author": "Adli Wahid",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Hagia_Sophia_(228968325).jpeg",
+  "offset": 484060,
+  "length": 22656
+ },
+ {
+  "name": "Leaning Tower of Pisa",
+  "cue": "Follow the Arno west from Florence toward the coast.",
+  "author": "Arne Müseler / www.arne-mueseler.com",
+  "license": "CC BY-SA 3.0 de",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Italy_-_Pisa_-_Leaning_Tower.jpg",
+  "offset": 506716,
+  "length": 60554
+ },
+ {
+  "name": "Sagrada Família",
+  "cue": "Look for the spires in Barcelona on Spain’s northeast coast.",
+  "author": "ProtoplasmaKid",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Fachada_de_la_Sagrada_Familia_-_2026_-_a.jpg",
+  "offset": 567270,
+  "length": 58916
+ },
+ {
+  "name": "Brandenburg Gate",
+  "cue": "The columned gateway stands in the heart of Berlin.",
+  "author": "Thomas Wolf, www.foto-tw.de",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_abends.jpg",
+  "offset": 626186,
+  "length": 26704
+ },
+ {
+  "name": "St. Basil’s Cathedral",
+  "cue": "Find the colorful domes on Red Square in Moscow.",
+  "author": "Tsy1980",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Saint_Basil%27s_Cathedral_in_Moscow.jpg",
+  "offset": 652890,
+  "length": 52372
+ },
+ {
+  "name": "Petra",
+  "cue": "Trace Jordan south from the Dead Sea to the rose-colored cliffs.",
+  "author": "Azurfrog",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Al_Deir_Petra.JPG",
+  "offset": 705262,
+  "length": 36992
+ },
+ {
+  "name": "Tokyo Tower",
+  "cue": "Picture the red lattice beside Tokyo Bay.",
+  "author": "Akonnchiroll",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_2023.jpg",
+  "offset": 742254,
+  "length": 44898
+ },
+ {
+  "name": "Washington Monument",
+  "cue": "Find the white obelisk between the Capitol and the Potomac.",
+  "author": "Greyfiveys",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Washington_Monument_2022.jpg",
+  "offset": 787152,
+  "length": 16456
+ },
+ {
+  "name": "CN Tower",
+  "cue": "Follow Lake Ontario’s northwest shore to Toronto.",
+  "author": "Wladyslaw, perspective corrected by Niabot",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Toronto_-_ON_-_CN_Tower_bei_Nacht2.jpg",
+  "offset": 803608,
+  "length": 22688
+ },
+ {
+  "name": "Forbidden City",
+  "cue": "Look just north of Tiananmen Square in central Beijing.",
+  "author": "Dave Proffer",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Forbidden_City_Beijing_(3019178959).jpg",
+  "offset": 826296,
+  "length": 44076
+ },
+ {
+  "name": "India Gate",
+  "cue": "The broad sandstone arch is inland in New Delhi.",
+  "author": "AKS.9955",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:India_Gate_front.jpg",
+  "offset": 870372,
+  "length": 33158
+ },
+ {
+  "name": "Hawa Mahal",
+  "cue": "Match the pink façade to Jaipur, southwest of Delhi.",
+  "author": "Chainwit.",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:East_facade_Hawa_Mahal_Jaipur_from_ground_level_(July_2022)_-_img_01.jpg",
+  "offset": 903530,
+  "length": 59546
+ },
+ {
+  "name": "Golden Temple",
+  "cue": "Look for the golden reflection in Amritsar, near Pakistan.",
+  "author": "Shagil Kannur",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Golden_Temple_of_Amrithsar_7.jpg",
+  "offset": 963076,
+  "length": 36518
+ },
+ {
+  "name": "Gateway of India",
+  "cue": "The arch on the water marks Mumbai’s harbor.",
+  "author": "DarshanRane",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Gatewayofindia.jpg",
+  "offset": 999594,
+  "length": 21528
+ },
+ {
+  "name": "Sanchi Stupa",
+  "cue": "Start at Bhopal in central India and move northeast.",
+  "author": "Biswarup Ganguly",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:East_Gateway_-_Stupa_1_-_Sanchi_Hill_2013-02-21_4398.JPG",
+  "offset": 1021122,
+  "length": 33088
+ },
+ {
+  "name": "Hampi",
+  "cue": "Look for the ruins among boulders along the Tungabhadra.",
+  "author": "iMahesh",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Wide_angle_of_Galigopuram_of_Virupaksha_Temple,_Hampi_(04)_(cropped).jpg",
+  "offset": 1054210,
+  "length": 23278
+ },
+ {
+  "name": "Belém Tower",
+  "cue": "Follow the Tagus through Lisbon toward the Atlantic.",
+  "author": "Alvesgaspar",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Torre_Bel%C3%A9m_April_2009-4a.jpg",
+  "offset": 1077488,
+  "length": 39070
+ },
+ {
+  "name": "Mount Rushmore",
+  "cue": "The four faces are in the Black Hills of western South Dakota.",
+  "author": "Thomas Wolf, www.foto-tw.de",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Mount_Rushmore_detail_view_(100MP).jpg",
+  "offset": 1116558,
+  "length": 43190
+ },
+ {
+  "name": "Space Needle",
+  "cue": "Look for the saucer over Seattle, beside Puget Sound.",
+  "author": "Jordon Kalilich",
+  "license": "Public domain",
+  "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "https://commons.wikimedia.org/wiki/File:Space_Needle_2011-07-04.jpg",
+  "offset": 1159748,
+  "length": 22958
+ },
+ {
+  "name": "Kaaba",
+  "cue": "Start at Jeddah on the Red Sea and head inland to Mecca.",
+  "author": "Richard Mortel",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Ka%27ba,_Great_Mosque_of_Mecca,_Saudi_Arabia_(4).jpg",
+  "offset": 1182706,
+  "length": 45454
+ },
+ {
+  "name": "Fushimi Inari Shrine",
+  "cue": "Follow the red gates into the hills of southern Kyoto.",
+  "author": "Basile Morin",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Torii_path_with_lantern_at_Fushimi_Inari_Taisha_Shrine,_Kyoto,_Japan.jpg",
+  "offset": 1228160,
+  "length": 36704
+ },
+ {
+  "name": "Imperial City of Huế",
+  "cue": "Look for the citadel on the Perfume River in central Vietnam.",
+  "author": "Chainwit.",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Hu%E1%BA%BF_(2024)_-_Meridian_Gate_-_Ng%E1%BB%8D_M%C3%B4n_(Ho%C3%A0ng_th%C3%A0nh_Hu%E1%BA%BF)_-_img_02.jpg",
+  "offset": 1264864,
+  "length": 42592
+ },
+ {
+  "name": "Borobudur",
+  "cue": "Find central Java, then look northwest of Yogyakarta.",
+  "author": "Heri nugroho",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Pradaksina.jpg",
+  "offset": 1307456,
+  "length": 43666
+ },
+ {
+  "name": "Grand Palace of Bangkok",
+  "cue": "Follow the Chao Phraya through Bangkok to the palace.",
+  "author": "Preecha.MJ",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:0005574_-_Wat_Phra_Kaew_006.jpg",
+  "offset": 1351122,
+  "length": 23914
+ },
+ {
+  "name": "Marina Bay Sands",
+  "cue": "The rooftop boat sits across three towers on Singapore’s bay.",
+  "author": "Supanut Arunoprayote",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_(I).jpg",
+  "offset": 1375036,
+  "length": 25218
+ },
+ {
+  "name": "Petronas Towers",
+  "cue": "Look inland from Malaysia’s west coast to Kuala Lumpur.",
+  "author": "Dudva",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Petronas_Twin_Towers_in_Kuala_Lumpur_(Malaysia).JPG",
+  "offset": 1400254,
+  "length": 43734
+ },
+ {
+  "name": "Alhambra",
+  "cue": "Find the red hill above Granada in southern Spain.",
+  "author": "Diego Delso",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Granada_-_View_from_Mirador_de_San_Nicol%C3%A1s_-_02.jpg",
+  "offset": 1443988,
+  "length": 35352
+ },
+ {
+  "name": "Karnak Temple",
+  "cue": "Follow the Nile south to the columns on Luxor’s east bank.",
+  "author": "Ввласенко",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Forest_of_eternity._Temple_of_Karnak,_Egypt.jpg",
+  "offset": 1479340,
+  "length": 51124
+ },
+ {
+  "name": "Ahu Tongariki",
+  "cue": "The row of moai faces inland on Easter Island’s east coast.",
+  "author": "Bjørn Christian Tørrissen",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Ahu-Tongariki-from-south-west-2013.jpg",
+  "offset": 1530464,
+  "length": 28426
+ },
+ {
+  "name": "Edinburgh Castle",
+  "cue": "Look for the fortress above Edinburgh, south of the Firth of Forth.",
+  "author": "瑞丽江的河水",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_-_aerial_-_2025-04-19_01_(cropped).jpg",
+  "offset": 1558890,
+  "length": 59162
+ },
+ {
+  "name": "The Little Mermaid",
+  "cue": "Find Copenhagen’s waterfront on the strait facing Sweden.",
+  "author": "Michał Derela",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Copenhagen_Mermaid_DSC05694.jpg",
+  "offset": 1618052,
+  "length": 53408
+ },
+ {
+  "name": "Neuschwanstein Castle",
+  "cue": "Picture the tall turrets at Bavaria’s southern edge, near Austria.",
+  "author": "AuHaidhausen",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Schloss_Neuschwanstein_(45_mm).jpg",
+  "offset": 1671460,
+  "length": 36996
+ },
+ {
+  "name": "Mont-Saint-Michel",
+  "cue": "Look for a tidal island on Normandy’s western shore.",
+  "author": "Amaustan",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Mont-Saint-Michel_vu_du_ciel.jpg",
+  "offset": 1708456,
+  "length": 15624
+ },
+ {
+  "name": "Parliament House, Canberra",
+  "cue": "Find Canberra inland between Sydney and Melbourne.",
+  "author": "Thennicke",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Parliament_House_at_dusk,_Canberra_ACT.jpg",
+  "offset": 1724080,
+  "length": 13126
+ },
+ {
+  "name": "Gyeongbokgung Palace",
+  "cue": "Look north of the Han River in central Seoul.",
+  "author": "Basile Morin",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Front_view_of_the_Imperial_Throne_Hall_Geunjeongjeon_at_Gyeongbokgung_Palace_with_blue_sky_in_Seoul.jpg",
+  "offset": 1737206,
+  "length": 23206
+ },
+ {
+  "name": "Taipei 101",
+  "cue": "The stacked tower rises near the north tip of Taiwan.",
+  "author": "Heeheemalu",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Taipei_Skyline_2026.jpg",
+  "offset": 1760412,
+  "length": 34980
+ },
+ {
+  "name": "St. Mark’s Basilica",
+  "cue": "Look for the domes on the lagoon in Venice.",
+  "author": "Zairon",
+  "license": "Public domain",
+  "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "https://commons.wikimedia.org/wiki/File:Venezia_Basilica_di_San_Marco_Fassade_2.jpg",
+  "offset": 1795392,
+  "length": 39306
+ },
+ {
+  "name": "Hassan II Mosque",
+  "cue": "Picture the minaret on Casablanca’s Atlantic waterfront.",
+  "author": "Farid mernissi",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Minaret_de_Casablanca.jpg",
+  "offset": 1834698,
+  "length": 10648
+ },
+ {
+  "name": "Robben Island",
+  "cue": "Look across Table Bay, northwest of central Cape Town.",
+  "author": "South African Tourism from South Africa",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Robben_Island_-_Cape_Town,_South_Africa_(3883849594).jpg",
+  "offset": 1845346,
+  "length": 25030
+ },
+ {
+  "name": "Schönbrunn Palace",
+  "cue": "Find the long yellow palace southwest of central Vienna.",
+  "author": "C.Stadler/Bwag",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Wien_-_Schloss_Sch%C3%B6nbrunn.JPG",
+  "offset": 1870376,
+  "length": 51646
+ },
+ {
+  "name": "Tower Bridge",
+  "cue": "Look for the twin towers over the Thames, east of Big Ben.",
+  "author": "Fuzzypiggy",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Tower_Bridge_at_Dawn.jpg",
+  "offset": 1922022,
+  "length": 21692
+ },
+ {
+  "name": "El Capitolio",
+  "cue": "Spot the dome in Havana on Cuba’s northwest coast.",
+  "author": "Nigel Pacquette",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:El_Capitolio_Havana_Cuba.jpg",
+  "offset": 1943714,
+  "length": 36546
+ },
+ {
+  "name": "Obelisk of Buenos Aires",
+  "cue": "Find the white spire beside the wide Río de la Plata.",
+  "author": "Luis Santos",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Panorama_Obelisco_de_Buenos_Aires_2019.jpg",
+  "offset": 1980260,
+  "length": 44098
+ },
+ {
+  "name": "Bagan",
+  "cue": "Picture temple spires beside the Irrawaddy in central Myanmar.",
+  "author": "Corto Maltese 1999",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bagan,_Burma.jpg",
+  "offset": 2024358,
+  "length": 33720
+ },
+ {
+  "name": "Persepolis",
+  "cue": "Head northeast from Shiraz to the columns in southern Iran.",
+  "author": "Laurens R. Krol",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:2018-09-21_Iran,_Persepolis,_Tachara_(from_the_southeast).jpg",
+  "offset": 2058078,
+  "length": 31572
+ },
+ {
+  "name": "Tikal",
+  "cue": "Look in Guatemala’s northern forests, just south of Mexico.",
+  "author": "Mundo Maya",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Tikal_3.jpg",
+  "offset": 2089650,
+  "length": 38690
+ },
+ {
+  "name": "Great Mosque of Djenné",
+  "cue": "Find the mud-brick towers southwest of the Niger’s inland delta.",
+  "author": "Ruud Zwart",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "source": "https://commons.wikimedia.org/wiki/File:Djenne_great_mud_mosque.jpg",
+  "offset": 2128340,
+  "length": 27396
+ },
+ {
+  "name": "Lalibela Churches",
+  "cue": "Look for the sunken churches in Ethiopia’s northern highlands.",
+  "author": "Sailko",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Lalibela,_san_giorgio,_esterno_24.jpg",
+  "offset": 2155736,
+  "length": 54912
+ },
+ {
+  "name": "Baiterek Tower",
+  "cue": "Picture the golden sphere in Astana on Kazakhstan’s northern steppe.",
+  "author": "אמר מר",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Baiterek.jpg",
+  "offset": 2210648,
+  "length": 25100
+ },
+ {
+  "name": "Sigiriya",
+  "cue": "Look for the lone rock near the middle of Sri Lanka.",
+  "author": "Shashi Shekhar",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Lion_Rock,_Sigiriya,_Sri_Lanka.jpg",
+  "offset": 2235748,
+  "length": 40996
+ },
+ {
+  "name": "Boudhanath Stupa",
+  "cue": "Find the painted eyes in the Kathmandu Valley.",
+  "author": "Sunuwargr",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_%E2%80%93_A_Sacred_Buddhist_Monument_of_Kathmandu,_Nepal.jpg",
+  "offset": 2276744,
+  "length": 19128
+ },
+ {
+  "name": "Registan Square",
+  "cue": "Trace the Silk Road southwest from Tashkent to Samarkand.",
+  "author": "Gustavo Jeronimo and MrPanyGoff",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:RegistanSquare_Samarkand.jpg",
+  "offset": 2295872,
+  "length": 31260
+ },
+ {
+  "name": "Maritime Museum of Ushuaia",
+  "cue": "Follow Argentina to Tierra del Fuego and the Beagle Channel.",
+  "author": "Un Topo por el Mundo",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_Ushuaia_Prison.png",
+  "offset": 2327132,
+  "length": 20516
+ },
+ {
+  "name": "Great Zimbabwe",
+  "cue": "Look for stone walls southeast of Masvingo in southern Zimbabwe.",
+  "author": "Andrew Moore from Johannesburg, South Africa",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Conical_Tower_-_Great_Enclosure_III_(33736918448).jpg",
+  "offset": 2347648,
+  "length": 62908
+ },
+ {
+  "name": "African Renaissance Monument",
+  "cue": "Follow Africa’s west coast to Dakar’s projecting peninsula.",
+  "author": "Shutterframestheworld",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:African_Renaissance_Monument.jpg",
+  "offset": 2410556,
+  "length": 51520
+ },
+ {
+  "name": "Hungarian Parliament",
+  "cue": "Find the dome on the east bank of the Danube in Budapest.",
+  "author": "Kilyann Le Hen",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Hungarian_Parliament_Building_from_across_the_Danube,_2025-01-11.jpg",
+  "offset": 2462076,
+  "length": 19088
+ },
+ {
+  "name": "Pyramid of the Sun",
+  "cue": "Head northeast of Mexico City to the pyramids of Teotihuacán.",
+  "author": "Burkhard Mücke",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:2020-02-11_Teotihuacan_la_Avenida_de_los_Muertos_y_la_Pir%C3%A1mide_del_Sol.jpg",
+  "offset": 2481164,
+  "length": 29874
+ },
+ {
+  "name": "Atomium",
+  "cue": "Look for the silver spheres in northern Brussels.",
+  "author": "Trougnouf (Benoit Brummer)",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Atomium_during_civil_twilight_(DSCF1135).jpg",
+  "offset": 2511038,
+  "length": 36890
+ },
+ {
+  "name": "Pont du Gard",
+  "cue": "Find the stone arches west of Avignon in southern France.",
+  "author": "Benh LIEU SONG (Flickr)",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Pont_du_Gard_BLS.jpg",
+  "offset": 2547928,
+  "length": 30744
+ },
+ {
+  "name": "Tiger’s Nest Monastery",
+  "cue": "Look for the cliff monastery above Paro in western Bhutan.",
+  "author": "Original: Nina R from Africa Derivative work: UnpetitproleX",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Paro_Taktsang,_Bhutan_(edited).jpg",
+  "offset": 2578672,
+  "length": 56544
+ },
+ {
+  "name": "Bayon Temple",
+  "cue": "Find the stone faces just north of Angkor Wat.",
+  "author": "Diego Delso",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bayon,_Angkor_Thom,_Camboya,_2013-08-17,_DD_37.JPG",
+  "offset": 2635216,
+  "length": 24654
+ },
+ {
+  "name": "Pha That Luang",
+  "cue": "Picture the gold stupa in Vientiane near the Thai border.",
+  "author": "Coalfruit1012",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Pha_That_Luang,_July_2023.jpg",
+  "offset": 2659870,
+  "length": 15088
+ },
+ {
+  "name": "Sultan Qaboos Grand Mosque",
+  "cue": "Look for the white dome in Muscat on Oman’s northeast coast.",
+  "author": "Mostafameraji",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sultan_Qaboos_Grand_Mosque_(1).jpg",
+  "offset": 2674958,
+  "length": 35732
+ },
+ {
+  "name": "Mysore Palace",
+  "cue": "Head southwest from Bengaluru to Mysuru.",
+  "author": "Anamoy Sarma",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Mysore_Palace,_Mysore,_Karnataka.jpg",
+  "offset": 2710690,
+  "length": 37888
+ },
+ {
+  "name": "Statue of Unity",
+  "cue": "Follow the Narmada west through Gujarat to the giant statue.",
+  "author": "Snehrashmi",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Statue_of_Unity.jpg",
+  "offset": 2748578,
+  "length": 23414
+ },
+ {
+  "name": "Göbekli Tepe",
+  "cue": "Look northeast of Şanlıurfa in southeast Türkiye.",
+  "author": "Teomancimit",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:G%C3%B6bekli_Tepe,_Urfa.jpg",
+  "offset": 2771992,
+  "length": 47772
+ },
+ {
+  "name": "Gergeti Trinity Church",
+  "cue": "Follow the Caucasus north from Tbilisi toward the Russian border.",
+  "author": "Supanut Arunoprayote",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Gergeti_Trinity_Church_09.23.jpg",
+  "offset": 2819764,
+  "length": 44408
+ },
+ {
+  "name": "Wawel Castle",
+  "cue": "Find the hill above a bend in the Vistula in Kraków.",
+  "author": "Monika Towiańska",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Wawel_(4).jpg",
+  "offset": 2864172,
+  "length": 45862
+ }
+]
