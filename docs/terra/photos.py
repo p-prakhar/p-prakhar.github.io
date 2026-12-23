@@ -72,22 +72,47 @@ def collect():
                 photos[n] = index[files[n]]
     return photos
 
+
+def approved(f):
+    m = f.get("extmetadata", {})
+    license = m.get("LicenseShortName", {}).get("value","")
+    u = url.urlsplit(f.get("thumburl",""))
+    return (license.startswith(("CC BY","CC0","Public domain"))
+            and u.scheme=="https" and u.hostname in {"thumb.wikimedia.org", "upload.wikimedia.org"}
+            and u.path.startswith("/wikipedia/commons/")
+            and f["mime"] in ("image/jpeg","image/png","image/webp"))
+
+alternate = {"CN Tower":"CN Tower Toronto", "Petronas Towers":"Petronas Twin Towers Kuala Lumpur",
+             "Taipei 101":"Taipei 101 building", "The Little Mermaid":"Langelinie Copenhagen harbor",
+             "Baiterek Tower":"Baiterek Astana", "Karnak Temple":"Karnak Temple Hypostyle Hall",
+             "Maritime Museum of Ushuaia":"Presidio Ushuaia", "Gyeongbokgung Palace":"Gyeongbokgung Seoul",
+             "Mysore Palace":"Mysore Palace India", "Gateway of India":"Gateway of India Mumbai",
+             "Hassan II Mosque":"Hassan II Mosque Casablanca", "African Renaissance Monument":"African Renaissance Monument Dakar",
+             "Sultan Qaboos Grand Mosque":"Sultan Qaboos Grand Mosque Muscat"}
 photos = collect()
-(out / "photos.json").write_text(json.dumps(photos,ensure_ascii=False))
-print("Available",len(photos))
+options = {}
 for i,name in enumerate(names):
-    f = photos.get(name,{})
-    lic = f.get("extmetadata",{}).get("LicenseShortName",{}).get("value","")
-    addr = f.get("thumburl","")
-    if not lic.startswith(("CC BY","CC0","Public domain")) or not addr.startswith("https://upload.wikimedia.org/wikipedia/commons/") or f["mime"] not in ("image/jpeg","image/png","image/webp"):
-        print("Skip",i,name,lic)
-        continue
+    if name in alternate or not approved(photos.get(name,{})):
+        query_text = alternate.get(name,name)
+        result = query("commons.wikimedia.org", generator="search", gsrsearch=query_text+" filetype:bitmap",
+                       gsrnamespace=6, gsrlimit=8, prop="imageinfo", iiprop="url|extmetadata|mime",
+                       iiurlwidth=500, iiextmetadatafilter="LicenseShortName|Attribution|LicenseUrl|Credit|Artist|Restrictions")
+        candidates = [p["imageinfo"][0] for p in sorted(result.get("pages",[]),key=lambda p:p["index"])
+                      if p.get("imageinfo") and approved(p["imageinfo"][0])]
+        for j,f in enumerate(candidates[:3]):
+            options["%02d-%d" % (i,j)] = f
+        print(name,len(candidates))
+    elif name in photos:
+        options["%02d" % i] = photos[name]
+(out / "photos.json").write_text(json.dumps(options,ensure_ascii=False))
+print("Available",len(options))
+for key,f in options.items():
     try:
-        time.sleep(1.1)
-        b = get(addr)
-        (out / ("%02d.img" % i)).write_bytes(b)
-        print(i,name,lic,len(b))
+        time.sleep(1.05)
+        b = get(f["thumburl"])
+        (out / (key+".img")).write_bytes(b)
+        print(key,len(b))
     except Exception as e:
-        print("Thumbnail failed",i,str(e))
+        print("Thumbnail failed",key,str(e))
         if getattr(e,"code",0) in (403,429):
             break
