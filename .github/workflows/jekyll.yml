@@ -34,7 +34,7 @@ env:
     terra/index.html terra/style.css terra/app.js terra/map.js terra/game.js
     terra/manifest.webmanifest terra/sw.js terra/data/places.json terra/preview.jpg
     terra/postcards.js terra/data/postcards.json terra/data/photos.bin terra/data/roads.bin
-    terra/tiles.js terra/detail.js
+    terra/tiles.js terra/detail.js terra/challenge.js terra/card.js terra/social.js terra/qr/qrcode.js
 
 jobs:
   # Build job

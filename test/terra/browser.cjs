@@ -60,6 +60,7 @@ async function play(browser, url, mobile) {
     assert.ok(await find("header").evaluate(el => el.scrollWidth <= innerWidth));
     await page.screenshot({path:"proofs/"+variant+"-terra.png"});
     await press('[data-action="share"]');
+    await press('[data-action="shareHome"]');
     assert.equal(await page.evaluate(() => window.shared), "https://p-prakhar.github.io/terra/");
     await press('[data-action="help"]');
     assert.equal(await find('.credits a').last().getAttribute("href"),
@@ -197,5 +198,6 @@ module.exports = async browser => {
     await play(browser,url,false);
     await play(browser,url,true);
     await require("./adaptive.cjs")(browser,url);
+    await require("./social.cjs")(browser,url);
   } finally { server.close(); }
 };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081624">
-<meta name="description" content="Explore the world by pinning cities, landmarks, mountains and natural wonders. Play unlimited geography rounds and practice your misses.">
+<meta name="description" content="Pin cities, mountains and landmarks on a world map. Play unlimited rounds, try the daily challenge and send your score to a friend.">
 <title>TerraInstinct · A geography game by Prakhar Pandey</title>
 <meta name="author" content="Prakhar Pandey">
 <link rel="canonical" href="https://p-prakhar.github.io/terra/">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Prakhar Pandey">
 <meta property="og:title" content="TerraInstinct · How close can you get?">
-<meta property="og:description" content="Drop a pin on the world map. Five places per set, 25,000 points up for grabs. Play as often as you like.">
+<meta property="og:description" content="Five places, 25,000 points. Drop your pins, compare scores with friends and try a new daily challenge.">
 <meta property="og:url" content="https://p-prakhar.github.io/terra/">
 <meta property="og:image" content="https://p-prakhar.github.io/terra/preview.jpg">
 <meta property="og:image:secure_url" content="https://p-prakhar.github.io/terra/preview.jpg">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="TerraInstinct by Prakhar Pandey. A gold pin marks a location on the world map.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="TerraInstinct · How close can you get?">
-<meta name="twitter:description" content="A geography game by Prakhar Pandey. Pin five places on the map, then try to beat your score.">
+<meta name="twitter:description" content="Take the daily geography challenge. Pin five places and send friends the same map to beat your score.">
 <meta name="twitter:image" content="https://p-prakhar.github.io/terra/preview.jpg">
 <meta name="twitter:image:alt" content="TerraInstinct by Prakhar Pandey. A gold pin marks a location on the world map.">
 <link rel="icon" href="brand.svg" type="image/svg+xml">
@@ -36,6 +36,9 @@
 <script src="detail.js" defer></script>
 <script src="game.js" defer></script>
 <script src="postcards.js" defer></script>
+<script src="challenge.js" defer></script>
+<script src="card.js" defer></script>
+<script src="social.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -45,12 +48,13 @@
  </div>
  <nav aria-label="Game">
   <button data-action="play" class="active" aria-current="page"><i data-icon="gamepad-2"></i>Play</button>
+  <button data-action="daily" title="Play today’s five places"><i data-icon="calendar-days"></i>Daily</button>
   <button data-action="photos" title="Guess the landmark from a photo"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>Photos</button>
   <button data-action="review"><i data-icon="rotate-ccw"></i>Review<span id="reviewCount" hidden></span></button>
   <button data-action="stats"><i data-icon="chart-no-axes-column"></i>Stats</button>
  </nav>
  <div class="utilities">
-  <button class="icon" title="Share game" aria-label="Share game" data-action="share"><i data-icon="share-2"></i></button>
+  <button class="icon" title="Share or challenge a friend" aria-label="Share or challenge a friend" data-action="share"><i data-icon="share-2"></i></button>
   <button class="icon" title="How to play" aria-label="How to play" data-action="help"><i data-icon="circle-help"></i></button>
   <button class="icon" title="Sound" aria-label="Sound" data-action="audio" id="audio"><i data-icon="volume-2"></i></button>
   <button class="icon" title="Game settings" aria-label="Game settings" data-action="settings"><i data-icon="settings"></i></button>
