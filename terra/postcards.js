@@ -62,7 +62,7 @@ function nearbyPhoto(p){
 
 function renderPostcard(){
   const p=current(),card=$('postcard'),answered=!!result();
-  const quiz=db.mode==='photos'&&!answered;
+  const quiz=photoSet(db)&&!answered;
   $('question').classList.toggle('picture',quiz);
   $('question').classList.toggle('answered',answered);
   card.hidden=!(answered||quiz);
@@ -83,7 +83,7 @@ function renderPostcard(){
 }
 
 function openPostcard(){
-  const p=current(),photo=nearbyPhoto(p),quiz=db.mode==='photos'&&!result();
+  const p=current(),photo=nearbyPhoto(p),quiz=photoSet(db)&&!result();
   const link=(href,label)=>`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
   const figure=photo?`<figure class="photoFrame">
     <img class="photoLarge" src="${photo.src}" alt="${quiz?'Mystery landmark':esc(photo.name)}">

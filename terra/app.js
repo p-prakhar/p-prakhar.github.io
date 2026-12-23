@@ -132,27 +132,29 @@ function makeRose(){
 }
 function syncUI(){
   const {difficulty,category,sound}=db.settings;
-  $('modeLabel').textContent=db.mode==='study'?'Review':db.mode==='photos'?'Photos · '+LEVELS[db.settings.photoDifficulty-1]:(CATEGORIES[category]||'Mixed')+' · '+LEVELS[difficulty-1];
+  $('modeLabel').textContent=friendMode()?
+    (db.mode==='daily'?'Daily':'Challenge')+(session().vs?' · Beat '+number(opponentTotal(session())):''):
+    db.mode==='study'?'Review':db.mode==='photos'?'Photos · '+LEVELS[db.settings.photoDifficulty-1]:(CATEGORIES[category]||'Mixed')+' · '+LEVELS[difficulty-1];
   $('mode').title='Game settings · '+$('modeLabel').textContent;
   $('mode').setAttribute('aria-label',$('mode').title);
   $('audio').innerHTML=icon(sound?'volume-2':'volume-x');$('audio').title=sound?'Mute sound':'Turn on sound';$('audio').setAttribute('aria-label',$('audio').title);
   const due=reviewDue(db).length;
   $('reviewCount').hidden=!due;$('reviewCount').textContent=due>99?'99+':due;
   for(const el of document.querySelectorAll('nav button')){
-    const active=el.dataset.action===({regular:'play',study:'review',photos:'photos'})[db.mode];
+    const active=el.dataset.action===({regular:'play',study:'review',photos:'photos',daily:'daily'})[db.mode];
     el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
   }
   world.layers=db.settings;world.updateZoomLimit?.();refreshRoads();world.schedule();
 }
 function showRound(){
   const s=session(),p=current();
-  const mystery=db.mode==='photos'&&!result();
+  const mystery=photoSet(db)&&!result();
   $('kind').textContent=mystery?'Pin the landmark':'Find the '+KINDS[p.kind].toLowerCase();
   $('name').textContent=mystery?'':p.name;
   $('name').className=(p.name.length>=18?'longer':p.name.length>=9?'long':'')+' pop';
   $('region').innerHTML=mystery?'':flag(p.code)+' '+esc(countries[p.code]);
   renderPostcard();
-  $('roundLabel').textContent=db.mode==='study'?'Review':'Round';
+  $('roundLabel').textContent=({study:'Review',duel:'Duel',daily:'Daily'})[db.mode]||'Round';
   $('round').textContent=s.index+1;$('total').textContent='/ '+s.ids.length;
   $('points').textContent=number(totalScore(s));
   $('steps').innerHTML=s.ids.map((_,i)=>`<span class="${s.results[i]?(s.results[i].km<=250?'hit':'past'):i===s.index?'current':''}"></span>`).join('');
@@ -184,20 +186,24 @@ function guess(){
   if(result())return;
   if(!session().pin){toast('Place your pin on the map first.');return}
   const row=recordGuess(db,places);
+  if(finished(session()))keepResult(db,utcDay(row.date));
   tone(row.km<=25?[523,659,784,1047]:row.km<=250?[523,784,988]:[494,392]);
   showRound();
 }
 function advance(){
   if(!result())return;
   const s=session();
-  if(s.index===s.ids.length-1){summary();return}
+  if(s.index===s.ids.length-1){resultSummary();return}
   s.index++;s.pin=null;showRound();
 }
 function closeLayers(){$('layerPanel').hidden=true;$('layers').setAttribute('aria-expanded','false')}
 function closeModal(){
+  if(activeDialog==='maps')queueMicrotask(checkInvite);
+  if(activeDialog==='invite')clearInvite();
   if(activeDialog==='maps'&&!db.settings.mapMode){db.settings.mapMode='static';save()}
   modal.close();activeDialog='';if(heatmap){heatmap.observe.disconnect();heatmap=null}}
 function show(name,title,html,wide=false){
+  if(activeDialog==='invite'&&name!=='invite')clearInvite();
   closeLayers();activeDialog=name;
   if(heatmap){heatmap.observe.disconnect();heatmap=null}
   modal.classList.toggle('wide',wide);$('title').textContent=title;$('inside').innerHTML=html;
@@ -217,11 +223,6 @@ function rows(list,review=false){
     const when=r.date&&r.showDate?' · '+new Date(r.date).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
     return `<div class="historyRow"><div class="rowRegion">${flag(p.code)}</div><div><b>${esc(p.name)}</b><small>${esc(countries[p.code])}${when}</small></div><div><b class="${r.km<=250?'clean':''}">${review?esc(r.due):number(r.points)+' pts'}</b><small>${r.km!=null?dist(r.km):'Review'}${review&&r.km!=null?' last time':''}</small></div></div>`;
   }).join('');
-}
-function summary(){
-  const s=session(),review=db.mode==='study',total=totalScore(s),hits=s.results.filter(r=>r.km<=250).length;
-  show('summary',review?'Review complete':'Set complete',`<div class="summaryHero">${icon('trophy')}<b class="totalValue">${number(total)} <span>/ ${number(5000*s.ids.length)}</span></b><p>${hits} of ${s.ids.length} within 250 km</p></div>${rows(s.results)}
-  <div class="actions stick">${review?action('play','Back to play'):action('review','Review misses','secondary')+action('again','Play again')}</div>`);
 }
 function reviewDialog(){
   const ids=Object.keys(db.review).map(Number).sort((a,b)=>db.review[a].time-db.review[b].time);
@@ -249,6 +250,9 @@ function stats(){
   const mean=number(h.reduce((a,b)=>a+b.points,0)/h.length);
   const hit=Math.round(100*h.filter(i=>i.km<=250).length/h.length);
   show('stats','Your stats',`<div class="metrics"><div><b>${number(db.total)}</b><span>Guesses</span></div><div><b>${mean}</b><span>Avg. points</span></div><div><b>${hit}%</b><span>Within 250 km</span></div></div>
+  ${db.scorecards?.length?action('latestCard',icon('share-2')+'Share last result · '+number(totalScore(db.scorecards[0]))+' pts','secondary wfull lastResult'):''}
+  ${db.streak?.day>=utcDay()-1?dailyNote(db.streak):''}
+  ${pausedChallenge()?action('resumeDuel',icon('play')+'Resume friend challenge','secondary wfull lastResult'):''}
   <h3>Accuracy map</h3>
   <canvas id="heat" role="img" aria-label="Average points by target location. Green is closest, orange is farthest."></canvas>
   <div class="legend"><small style="--clr:#ff775f"><i></i>0–2,999</small><small style="--clr:#ffce47"><i></i>3,000–4,499</small><small style="--clr:#64edba"><i></i>4,500–5,000</small></div>
@@ -263,9 +267,9 @@ function settings(){
   draft={...db.settings};
   const photos=db.mode==='photos';
   const choice=(list,key,offset)=>`<div class="choices" id="${key}">${list.map((x,i)=>`<button data-field="${key}" data-value="${i+offset}" aria-pressed="${draft[key]===i+offset}">${x}</button>`).join('')}</div>`;
-  const categories=photos?'':'<h3>Places</h3>'+choice(['Mixed',...CATEGORIES],'category',-1);
+  const categories=friendMode()?'<p>The places in this challenge are fixed. Choose a difficulty in Play or Photos.</p>':photos?'':'<h3>Places</h3>'+choice(['Mixed',...CATEGORIES],'category',-1);
   show('settings',photos?'Photo settings':'Game settings',`${categories}
-  <h3>Difficulty</h3>${choice(LEVELS,photos?'photoDifficulty':'difficulty',1)}<p id="pool" class="note"></p>
+  ${friendMode()?'':'<h3>Difficulty</h3>'+choice(LEVELS,photos?'photoDifficulty':'difficulty',1)}<p id="pool" class="note"></p>
   <h3>Map detail</h3>
   <div class="choices" id="mapSetting">${['dynamic','static'].map(m=>`<button data-map-choice="${m}" aria-pressed="${draft.mapMode===m}">${m==='dynamic'?'Dynamic':'Static'}</button>`).join('')}</div>
   <p class="note" data-speed>${speedText()}</p>
@@ -276,10 +280,12 @@ function settings(){
   updateDraft();
 }
 function changedSet(){
+  if(friendMode())return false;
   return db.mode==='photos'?draft.photoDifficulty!==db.settings.photoDifficulty:
     draft.category!==db.settings.category||draft.difficulty!==db.settings.difficulty;
 }
 function updateDraft(){
+  if(friendMode())return;
   const photos=db.mode==='photos',set=photos?db.photos:db.regular;
   const size=photos?photoPool(places,draft.photoDifficulty).length:poolFor(places,draft.category,draft.difficulty).length;
   $('pool').textContent=photos?number(size)+' landmark photos · Tap a picture to see it full size.':number(size)+' places · '+['Familiar names and famous sights.','A mix of well-known and less familiar places.','Includes small towns and remote locations.'][draft.difficulty-1];
@@ -293,11 +299,13 @@ function help(){
     tip('landmark','<strong>Photos</strong> gives you five landmarks with the names and countries hidden. Tap a photo to enlarge it. Switch back to Play to resume your other set.')+
     tip('move','<strong>Drag to pan.</strong> Scroll or use + and − to zoom. Choose <strong>Dynamic</strong> in Layers for online road and terrain detail. Pinch closer to see smaller roads.')+
     tip('compass','<strong>After a guess, tap the clue</strong> to explore the area. Distances to nearby cities are measured in a straight line.')+
+    tip('calendar-days','<strong>Daily</strong> gives everyone the same five places. Finish a set each day to build a streak. A new set arrives at midnight UTC.')+
+    tip('share-2','<strong>Challenge a friend.</strong> Use Share before or after a set. A result link lets friends play the same places, then compare scores. Your last 12 sets are remembered here for replies.')+
     tip('target','<strong>Get within 25 km for 5,000 points.</strong> Your pin is yellow. The answer is mint green. Scores decrease with distance.')+
     tip('infinity','<strong>Play as many sets as you like.</strong> Each has five places. Open Review for misses over 250 km, or change categories in Settings.')+
     `<details><summary>Keyboard controls</summary><p>Use the arrow keys to place or move a pin. Hold Shift for larger steps. + and − zoom, 0 resets the view, Enter confirms or advances, and Escape clears your pin.</p></details>
     <details><summary>Install on your phone</summary><p>In Chrome, open the browser menu and choose Install app or Add to Home screen. In Safari, use Share, then Add to Home Screen. Open it online once to cache the map.</p>${installPrompt?action('install','Install TerraInstinct','link'):''}</details>
-    <details><summary>Map, photo & data credits</summary><p class="note">Natural Earth geography, populated places and <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/">generalized roads</a>, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. Dynamic roads via <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://openmaptiles.org/">© OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <button class="sourceLink" data-action="terrainCredits">Terrain credits</button>. Map features are approximate. Landmark photographs from Wikimedia Commons. See <a href="licenses/photos.html" target="_blank" rel="noopener">all photographers and licenses</a>.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>.</p></details>
+    <details><summary>Map, photo & data credits</summary><p class="note">Natural Earth geography, populated places and <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/">generalized roads</a>, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. Dynamic roads via <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://openmaptiles.org/">© OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <button class="sourceLink" data-action="terrainCredits">Terrain credits</button>. Map features are approximate. Landmark photographs from Wikimedia Commons. See <a href="licenses/photos.html" target="_blank" rel="noopener">all photographers and licenses</a>.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>. QR code generator by <a href="qr/qrcode-LICENSE.txt">Kazuhiko Arase</a>.</p></details>
     <div class="credits"><span>Made by <a href="https://p-prakhar.github.io/">Prakhar Pandey</a></span><a href="https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra" target="_blank" rel="noopener noreferrer">Source on GitHub</a></div>
     ${action('close','Got it','primary wfull')}`);
 }
@@ -316,7 +324,7 @@ async function shareGame(){
   }
 }
 const actions={
-  share:shareGame,
+  ...socialActions,
   chooseMap,terrainCredits,
   dynamic:()=>applyMapMode('dynamic'),static:()=>applyMapMode('static'),
   postcard:openPostcard,
@@ -428,8 +436,9 @@ async function start(){
     if(saved&&saved.regular?.ids.every(id=>places[id])&&saved[saved.mode])db=saved;
   }catch{}
   db.settings={...baseOptions,...db.settings};
+  if(db.mode==='daily'&&finished(db.daily)&&db.daily.day!==utcDay())db.daily=dailySet(places);
   const photos=openAlbum();
-  if(db.mode==='photos'){
+  if(db[db.mode]&&photoSet(db)){
     try{await photos}catch{db.mode='regular';toast('Photos unavailable. Your photo set is saved.')}
   }else{
     photos.then(()=>{if(activated&&result())renderPostcard()}).catch(()=>{});
@@ -438,7 +447,8 @@ async function start(){
   world=new World($('world'),{place:setPin,layers:db.settings,stream});
   if(!db.regular)db.regular=newSet(db,places);
   activated=true;$('load').hidden=true;showRound();
-  if(!db.settings.mapMode)chooseMap();
+  window.addEventListener('hashchange',checkInvite);
+  if(!db.settings.mapMode)chooseMap();else checkInvite();
   geometry('detail').then(m=>{atlas.detail=m;world.schedule()}).catch(()=>{});
   document.fonts.ready.then(()=>world.schedule());
   if('serviceWorker' in navigator&&window.isSecureContext&&window.top===window){

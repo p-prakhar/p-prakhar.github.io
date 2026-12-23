@@ -65,7 +65,7 @@ function recordGuess(data,places,now=Date.now()){
   const s=data[data.mode];
   if(!s.pin||s.results[s.index])return;
   const id=s.ids[s.index],km=kmBetween(s.pin,places[id].pos);
-  const row={id,pin:s.pin,km,points:scoreFor(km),date:now,practice:data.mode==='study',photo:data.mode==='photos'};
+  const row={id,pin:s.pin,km,points:scoreFor(km),date:now,practice:data.mode==='study',photo:data.mode==='photos'||!!s.quiz};
   s.results.push(row);data.total++;
   data.history.push(row);data.history=data.history.slice(-3000);
   data.recent.push(id);data.recent=data.recent.slice(-120);
