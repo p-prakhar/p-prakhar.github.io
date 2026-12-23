@@ -186,13 +186,14 @@ function guess(){
   if(result())return;
   if(!session().pin){toast('Place your pin on the map first.');return}
   const row=recordGuess(db,places);
+  if(finished(session()))keepResult(db,utcDay(row.date));
   tone(row.km<=25?[523,659,784,1047]:row.km<=250?[523,784,988]:[494,392]);
   showRound();
 }
 function advance(){
   if(!result())return;
   const s=session();
-  if(s.index===s.ids.length-1){summary();return}
+  if(s.index===s.ids.length-1){resultSummary();return}
   s.index++;s.pin=null;showRound();
 }
 function closeLayers(){$('layerPanel').hidden=true;$('layers').setAttribute('aria-expanded','false')}
@@ -223,7 +224,6 @@ function rows(list,review=false){
     return `<div class="historyRow"><div class="rowRegion">${flag(p.code)}</div><div><b>${esc(p.name)}</b><small>${esc(countries[p.code])}${when}</small></div><div><b class="${r.km<=250?'clean':''}">${review?esc(r.due):number(r.points)+' pts'}</b><small>${r.km!=null?dist(r.km):'Review'}${review&&r.km!=null?' last time':''}</small></div></div>`;
   }).join('');
 }
-function summary(){resultSummary()}
 function reviewDialog(){
   const ids=Object.keys(db.review).map(Number).sort((a,b)=>db.review[a].time-db.review[b].time);
   const due=reviewDue(db),study=db.study;
@@ -252,6 +252,7 @@ function stats(){
   show('stats','Your stats',`<div class="metrics"><div><b>${number(db.total)}</b><span>Guesses</span></div><div><b>${mean}</b><span>Avg. points</span></div><div><b>${hit}%</b><span>Within 250 km</span></div></div>
   ${db.scorecards?.length?action('latestCard',icon('share-2')+'Share last result · '+number(totalScore(db.scorecards[0]))+' pts','secondary wfull lastResult'):''}
   ${db.streak?.day>=utcDay()-1?dailyNote(db.streak):''}
+  ${pausedChallenge()?action('resumeDuel',icon('play')+'Resume friend challenge','secondary wfull lastResult'):''}
   <h3>Accuracy map</h3>
   <canvas id="heat" role="img" aria-label="Average points by target location. Green is closest, orange is farthest."></canvas>
   <div class="legend"><small style="--clr:#ff775f"><i></i>0–2,999</small><small style="--clr:#ffce47"><i></i>3,000–4,499</small><small style="--clr:#64edba"><i></i>4,500–5,000</small></div>
@@ -435,6 +436,7 @@ async function start(){
     if(saved&&saved.regular?.ids.every(id=>places[id])&&saved[saved.mode])db=saved;
   }catch{}
   db.settings={...baseOptions,...db.settings};
+  if(db.mode==='daily'&&finished(db.daily)&&db.daily.day!==utcDay())db.daily=dailySet(places);
   const photos=openAlbum();
   if(db[db.mode]&&photoSet(db)){
     try{await photos}catch{db.mode='regular';toast('Photos unavailable. Your photo set is saved.')}

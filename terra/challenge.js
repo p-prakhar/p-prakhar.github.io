@@ -55,7 +55,8 @@ function readChallenge(hash,all,today=utcDay()){
 }
 function scoreSnapshot(data){
   const s=data[data.mode];
-  return {ids:s.ids.slice(),day:s.day,quiz:photoSet(data),
+  const streak=s.day&&s.day===data.streak?.day?data.streak.count:undefined;
+  return {ids:s.ids.slice(),day:s.day,streak,quiz:photoSet(data),
     results:s.results.map(({points,km})=>({points,km}))};
 }
 function keepResult(data,day=utcDay()){
@@ -63,7 +64,7 @@ function keepResult(data,day=utcDay()){
   if(!finished(s))return;
   if(s.day===day&&data.streak?.day!==day){
     const count=data.streak?.day===day-1?data.streak.count+1:1;
-    data.streak={day,count};
+    data.streak={day,count};s.streak=count;
   }
   const recent=data.scorecards||[];
   data.scorecards=[s,...recent.filter(r=>setKey(r)!==setKey(s))].slice(0,12);
@@ -71,11 +72,11 @@ function keepResult(data,day=utcDay()){
 const opponentTotal=s=>s.vs.reduce((a,b)=>a+b,0);
 const scoreColor=n=>n>=4500?'#68e4bd':n>=3000?'#ffcf48':'#ff9075';
 const scoreBlocks=s=>pointsOf(s).map(n=>n===5000?'🎯':n>=4500?'🟩':n>=3000?'🟨':'🟥').join('');
-const dayLabel=day=>new Date(day*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+const dayLabel=day=>new Date(day*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+' UTC';
 const setTitle=s=>s.day?'Daily · '+dayLabel(s.day):s.quiz?'Landmark photos':s.ids.length+' '+(s.ids.length===1?'place':'places');
 const dare=s=>totalScore(s)===5000*s.ids.length?'Can you match a perfect score?':'Can you beat my score?';
 function shareWords(s){
-  const title='TerraInstinct · '+setTitle(s);
+  const title='TerraInstinct · '+setTitle(s)+(s.streak>1?' · '+s.streak+' day streak':'');
   if(!finished(s))return title+'\n'+(s.ids.length===1?'One pin each. Who gets closer?':'Same places. Who gets closer?');
   return title+'\n'+scoreBlocks(s)+'  '+number(totalScore(s))+' / '+number(5000*s.ids.length)+'\n'+dare(s);
 }

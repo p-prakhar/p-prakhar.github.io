@@ -531,6 +531,7 @@ nav{gap:clamp(9px,1.65vw,32px)}
 }
 .summaryHero.finish{padding:0 0 12px;gap:3px}
 .finish .totalValue{line-height:1.1}
+.finish .totalValue span{letter-spacing:0}
 .shareTools,.cardLinks{display:grid;grid-template-columns:1.3fr 1fr;gap:4px 9px;margin:12px 0 4px}
 .shareTools button,.cardLinks button,.whatsapp{min-height:44px;gap:7px;font-size:.96rem;padding:0 8px}
 .shareTools .ic,.cardLinks .ic{width:18px;height:18px;flex:none}

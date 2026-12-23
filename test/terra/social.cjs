@@ -103,6 +103,19 @@ module.exports=async(browser,url)=>{
     assert.ok(await b.locator('.versus').isVisible());
     await close(a);await action(a,'stats');await action(a,'latestCard');
     await a.waitForSelector('#shareCard:visible');
+    await close(a);await action(a,'daily');await action(a,'newMatch');await close(a);
+    await a.locator('#world').click();
+    const paused=await a.evaluate(()=>JSON.stringify(db.duel));
+    await action(a,'daily');await action(a,'newMatch');
+    assert.equal(await a.locator('#title').innerText(),'Unfinished challenge');
+    await action(a,'resumeDuel');
+    assert.equal(await a.evaluate(()=>JSON.stringify(db.duel)),paused);
+    await visit(a,url+'#v1mzzz.001');
+    await a.waitForFunction(()=>!location.hash);
+    assert.equal(await a.evaluate(()=>JSON.stringify(db.duel)),paused);
+    await b.evaluate(()=>navigator.clipboard.writeText=async()=>{throw Error('No clipboard')});
+    await action(b,'copyChallenge');
+    assert.match(await b.locator('#shareStatus textarea').inputValue(),/#v1d/);
     assert.deepEqual(errors,[]);
     console.log('TerraInstinct cross-device comparison, offline PNG, text and link sharing, photos, streak and daily set passed');
   }finally{await phone.close();await desktop.close()}

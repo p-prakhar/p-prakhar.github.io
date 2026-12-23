@@ -2,6 +2,7 @@
 const homeLink=()=>document.querySelector('link[rel="canonical"]').href;
 const challengeLink=s=>homeLink()+challengeHash(s);
 const friendMode=()=>db.mode==='duel'||db.mode==='daily';
+const pausedChallenge=()=>db.duel&&!finished(db.duel)&&db.mode!=='duel';
 const sameSet=(a,b)=>a&&b&&setKey(a)===setKey(b);
 const playLabel=s=>s.ids.length===1?'one place':s.ids.length+(s.quiz?' photos':' places');
 let sharing,invitation,cardFile;
@@ -48,14 +49,14 @@ function comparison(s){
 }
 function shareHub(){
   const s=scoreSnapshot(db);
-  if(finished(s)){summary();return}
+  if(finished(s)){resultSummary();return}
   sharing=s;
   const last=db.scorecards?.[0];
   const item=(go,ic,label,detail)=>action(go,icon(ic)+`<span><strong>${label}</strong><small>${detail}</small></span>`,'shareItem');
   show('shareHub','Challenge a friend',`<p>Send the same ${playLabel(s)} to your friends. Compare scores when they share back.</p>
     ${shareTools(s)}
     ${last?item('latestCard','trophy','Share last result',setTitle(last)+' · '+number(totalScore(last))+' points'):''}
-    ${db.duel&&!finished(db.duel)&&db.mode!=='duel'?item('resumeDuel','play','Resume challenge',db.duel.results.length+' of '+db.duel.ids.length+' played'):''}
+    ${pausedChallenge()?item('resumeDuel','play','Resume challenge',db.duel.results.length+' of '+db.duel.ids.length+' played'):''}
     ${item('shareHome','globe','Share the game','Send a link to unlimited play')}`);
 }
 function showCard(s){
@@ -101,7 +102,7 @@ function playDaily(){
   const day=utcDay();
   if(db.daily?.day!==day)db.daily=dailySet(places,day);
   run('daily');
-  if(finished(db.daily))summary();
+  if(finished(db.daily))resultSummary();
   else if(!db.daily.results.length)toast('Same five places for everyone · New set at 00:00 UTC');
 }
 function resultSummary(){
@@ -120,6 +121,21 @@ function resultSummary(){
     <div class="actions stick">${links}</div>`);
 }
 function newMatch(){
+  if(pausedChallenge()&&(db.duel.pin||db.duel.results.length)){
+    show('replace','Unfinished challenge','<p>You have a friend challenge in progress. Starting a new one will replace it.</p><div class="actions">'+action('resumeDuel','Resume','secondary')+action('freshMatch','Start new')+'</div>');
+    return;
+  }
+  freshMatch();
+}
+async function resumeDuel(){
+  if(db.duel.quiz){
+    try{await openAlbum()}catch{
+      closeModal();toast('Photos unavailable. Reconnect and try again.');return;
+    }
+  }
+  run('duel');
+}
+function freshMatch(){
   const next=newSet(db,places,false,!!session().quiz);
   next.quiz=!!session().quiz;
   db.duel=next;run('duel');shareHub();
@@ -186,7 +202,7 @@ function clearInvite(){
 }
 const socialActions={
   share:shareHub,shareHome:()=>{closeModal();shareGame()},
-  daily:playDaily,acceptInvite,resumeDuel:()=>run('duel'),newMatch,
+  daily:playDaily,acceptInvite,resumeDuel,newMatch,freshMatch,
   sendScore:()=>sendShare(sharing),makeCard:()=>showCard(sharing),
   copyChallenge:()=>copyShare(challengeLink(sharing),'Challenge link copied'),
   latestCard:()=>showCard(db.scorecards[0]),saveCard,sendCard

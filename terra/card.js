@@ -4,7 +4,7 @@
 function stampLandscape(c){
   c.save();
   c.fillStyle='#0e3047';c.fillRect(0,0,1080,1350);
-  c.translate(720,440);c.scale(10,10);c.translate(-56,-24);
+  c.translate(720,440);c.scale(11,11);c.translate(-65,13);
   if(atlas.shelf)c.drawImage(atlas.shelf,-180,-90,360,180);
   const [land,lakes,borders]=atlas.overview;
   c.fillStyle='#44776d';c.fill(land,'evenodd');
@@ -15,15 +15,17 @@ function stampLandscape(c){
   c.strokeStyle='#273c46';c.stroke(borders);
   c.fillStyle='#0f344c';c.fill(lakes,'evenodd');
   c.restore();
-  c.fillStyle='#08213766';c.fillRect(0,0,1080,1350);
+  c.fillStyle='#08213746';c.fillRect(0,0,1080,1350);
   c.strokeStyle='#b6ced941';c.lineWidth=1.4;c.beginPath();
   for(let x=60;x<1080;x+=120){c.moveTo(x,0);c.lineTo(x,1000)}
   for(let y=70;y<1000;y+=120){c.moveTo(0,y);c.lineTo(1080,y)}
   c.stroke();
   for(const [x,y] of [[1080,0],[0,900]]){
     const g=c.createLinearGradient(0,0,x,y);
-    g.addColorStop(0,'#061625f5');g.addColorStop(.58,x?'#071b2da1':'#08162540');
-    g.addColorStop(1,x?'#0816250d':'#061625');
+    g.addColorStop(0,x?'#061625ec':'#061625bc');
+    g.addColorStop(.32,x?'#061625ca':'#071a2b18');
+    g.addColorStop(.64,x?'#0616259a':'#061625b8');
+    g.addColorStop(1,x?'#08162508':'#061625');
     c.fillStyle=g;c.fillRect(0,0,1080,1350);
   }
 }
@@ -53,7 +55,7 @@ async function drawScorecard(canvas,s,url){
   c.drawImage(document.querySelector('.brand img'),53,61,86,86);
   text('TerraInstinct',148,126,'700 65px Space');
   text(setTitle(s).toUpperCase(),1010,116,'34px Mono',gold,420,'right');
-  text('MY SCORE',72,304,'40px Mono',soft);
+  text(s.streak>1?'MY SCORE  /  '+s.streak+' DAY STREAK':'MY SCORE',72,304,'40px Mono',soft,750);
   text(number(totalScore(s)),61,502,'700 218px Space',gold,660);
   text('/ '+number(5000*s.ids.length),754,499,'700 59px Space','#fff',266);
   const hits=s.results.filter(r=>r.km<=250).length;
