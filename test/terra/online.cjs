@@ -24,7 +24,7 @@ module.exports=async (browser,url)=>{
         world.defaultView=false;
         world.moveTo(lon,lat,s,false);
       },[lon,lat,zoom]);
-      await page.waitForFunction(()=>!world.moving&&stream.tiles.length>0&&!stream.queue.length&&!stream.running.size,
+      await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length>0&&!stream.queue.length&&!stream.running.size,
         null,{timeout:30000});
       await page.evaluate(()=>document.fonts.ready);
       const details=await page.evaluate(()=>({

@@ -34,6 +34,7 @@ class MapStream {
     this.net=navigator.connection;
     this.speed=recentBandwidth();
     this.rate=0;
+    this.measuredAt=Date.now();
     this.slow=0;
     this.cache=new Map();
     this.running=new Map();
@@ -44,7 +45,8 @@ class MapStream {
     this.status='';
     this.wake=()=>{
       this.stop();
-      this.speed=recentBandwidth();
+      // A sample collected on the old connection is no longer useful.
+      this.speed=0;
       this.slow=this.rate=0;
       this.blocked={};
       this.view?.schedule();
@@ -59,7 +61,8 @@ class MapStream {
     });
   }
   link(){
-    const link=mapConnection(this.net,navigator.onLine!==false,this.rate||this.speed);
+    const recent=Date.now()-this.measuredAt<60000;
+    const link=mapConnection(this.net,navigator.onLine!==false,recent?(this.rate||this.speed):0);
     if(this.slow>=2&&link.quality>1)link.quality=1;
     return link;
   }
@@ -157,7 +160,9 @@ class MapStream {
       // may have a different byte count on the wire, so only time its latency.
       if(layer==='terrain'&&buffer.byteLength>=24576&&elapsed>=80){
         const rate=buffer.byteLength*.008/elapsed;
+        if(Date.now()-this.measuredAt>=60000)this.rate=0;
         this.rate=this.rate ? .7*this.rate+.3*rate : rate;
+        this.measuredAt=Date.now();
       }
       if(elapsed>2200)this.slow++;
       else if(elapsed>60)this.slow=Math.max(0,this.slow-1);

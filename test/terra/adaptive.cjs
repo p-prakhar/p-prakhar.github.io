@@ -9,7 +9,7 @@ module.exports=async (browser,url)=>{
   page.setDefaultTimeout(9000);
   page.on('pageerror',e=>errors.push(e.message));
   const click=s=>page.locator(s).click();
-  const ready=()=>page.waitForFunction(()=>!world.moving&&!stream.running.size&&!stream.queue.length&&stream.tiles.length);
+  const ready=()=>page.waitForFunction(()=>!world.moving&&stream.key&&!stream.running.size&&!stream.queue.length&&stream.tiles.length);
   const network=overrides=>page.evaluate(props=>{
     Object.assign(navigator.connection,props);
     navigator.connection.dispatchEvent(new Event("change"));
@@ -32,6 +32,16 @@ module.exports=async (browser,url)=>{
     });
     await page.goto(url);
     await page.locator('[data-action="dynamic"]').waitFor();
+    const policies=await page.evaluate(()=>[
+      mapConnection(undefined,true).quality, mapConnection(undefined,true,6).quality,
+      mapConnection({downlink:10,saveData:true},true).quality,
+      mapConnection({downlink:8},false).quality,
+      mapConnection({downlink:8,rtt:800},true).quality
+    ]);
+    assert.deepEqual(policies,[1,2,0,0,1]);
+    const wrapped=await page.evaluate(()=>visibleTiles({w:390,h:844,lon:179.97,lat:36,s:420,sy:504,mid:420},2)
+      .map(t=>t.x===0||t.x===t.n-1));
+    assert.ok(wrapped.filter(Boolean).length>=2);
     assert.match(await page.locator('[data-speed]').textContent(),/8.6 Mbps/);
     assert.equal(requests.length,0);
     png=Buffer.from(await page.evaluate(()=>{
