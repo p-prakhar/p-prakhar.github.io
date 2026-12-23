@@ -35,6 +35,42 @@ async function terrain(key){
 async function loadAtlas(){
   await Promise.all([geometry('overview').then(m=>atlas.overview=m),terrain('shelf').catch(()=>{}),terrain('terrain').catch(()=>{})]);
 }
+// Read the compact, little-endian paths built by docs/terra/roads.py. Bounds
+// include crossing routes so they remain continuous when a bucket is culled.
+function decodeRoads(buffer){
+  const view=new DataView(buffer),tiers=[[],[],[]];
+  let pos=0;
+  const uint=()=>{const value=view.getUint16(pos,true);pos+=2;return value};
+  const byte=()=>view.getInt8(pos++);
+  for(let n=uint();n;n--){
+    const tier=byte(),path=new Path2D();
+    let west=180,east=-180,north=-90,south=90;
+    for(let i=uint();i;i--){
+      const count=uint();
+      let a=uint(),b=uint();
+      for(let j=0;j<count;j++){
+        if(j){
+          const dx=byte();
+          if(dx===-128){a=uint();b=uint()}
+          else{a+=dx;b+=byte()}
+        }
+        const x=a/180-180,y=90-b/360;
+        west=Math.min(west,x);east=Math.max(east,x);
+        north=Math.max(north,y);south=Math.min(south,y);
+        if(j)path.lineTo(x,y);else path.moveTo(x,y);
+      }
+    }
+    tiers[tier].push({path,west,east,south,north});
+  }
+  if(pos!==view.byteLength||tiers.some(t=>!t.length))throw Error('Invalid road data');
+  return tiers;
+}
+async function loadRoads(){
+  if(!atlas.roads){
+    atlas.roadRequest??=fetchOK('data/roads.bin').then(res=>res.arrayBuffer()).then(decodeRoads);
+    try{atlas.roads=await atlas.roadRequest}finally{atlas.roadRequest=null}
+  }
+}
 function line(c,x,y,xx,yy){c.beginPath();c.moveTo(x,y);c.lineTo(xx,yy);c.stroke()}
 function circle(c,x,y,r,fill,stroke,width=1){
   c.beginPath();c.arc(x,y,r,0,2*Math.PI);
@@ -144,13 +180,30 @@ class World {
     c.fillStyle=this.heat?'#061a2c':'#164769';c.fill(water,'evenodd');
   }
   cachedLand(){
-    const key=[this.layers.terrain,this.layers.borders].join(':');
+    const key=[this.layers.terrain,this.layers.borders,!!(this.layers.roads&&atlas.roads),this.s<6].join(':');
     if(this.cacheKey===key)return this.landCache;
     const cv=this.landCache??=document.createElement('canvas');
     cv.width=2880;cv.height=1200;
     const c=cv.getContext('2d');c.setTransform(8,0,0,8,1440,720);
     this.paintLand(c,atlas.overview,4.1);
+    if(this.layers.roads&&atlas.roads&&this.s<6)this.paintRoads(c,4.1);
     this.cacheKey=key;return cv;
+  }
+  paintRoads(c,s,ox,oy){
+    const overview=ox===undefined;
+    const west=-ox/s-1,east=(this.w-ox)/s+1,south=(oy-this.h)/this.sy-1,north=oy/this.sy+1;
+    c.lineCap='round';c.lineJoin='round';
+    for(let tier=s<8?0:s<19?1:2;tier>=0;tier--){
+      const visible=atlas.roads[tier].filter(t=>overview||
+        (t.east>=west&&t.west<=east&&t.north>=south&&t.south<=north));
+      const width=overview?.58:clamp(Math.sqrt(s/26),.68,1.65)*[1.16,.86,.61][tier];
+      const stroke=(color,weight)=>{
+        c.strokeStyle=color;c.lineWidth=weight/s;
+        for(const t of visible)c.stroke(t.path);
+      };
+      stroke(overview?'#28170e8a':'#251b1b9e',width+(overview?.54:.85));
+      stroke(overview?'#ffd575d4':['#ffcb67','#ffe7ab','#fff4c9c9'][tier],width);
+    }
   }
   draw(){
     const {ctx:c,w,h,pixel,s,sy,lon,lat,mid,layers}=this;
@@ -179,6 +232,9 @@ class World {
     for(const ox of copies){
       if(cached){c.imageSmoothingQuality='low';c.drawImage(this.cachedLand(),ox-180*s-.1,y0-90*sy,full+.2,150*sy)}
       else{c.save();c.translate(ox,y0);c.scale(s,sy);this.paintLand(c,detail,s);c.restore()}
+      if(!this.heat&&layers.roads&&atlas.roads&&s>=6){
+        c.save();c.translate(ox,y0);c.scale(s,sy);this.paintRoads(c,s,ox,y0);c.restore();
+      }
     }
     c.restore();
     if(this.heat){this.drawHeat();return}
