@@ -42,7 +42,7 @@ def query(domain, **params):
     obj = json.loads(get("https://" + domain + "/w/api.php?" + url.urlencode(params)))
     if "error" in obj:
         raise ValueError(obj["error"])
-    return obj["query"]
+    return obj.get("query",{})
 
 def chunks(items, n=35):
     for j in range(0,len(items),n):
@@ -94,12 +94,26 @@ options = {}
 for i,name in enumerate(names):
     if name in alternate or not approved(photos.get(name,{})):
         query_text = alternate.get(name,name)
-        result = query("commons.wikimedia.org", generator="search", gsrsearch=query_text+" filetype:bitmap",
-                       gsrnamespace=6, gsrlimit=8, prop="imageinfo", iiprop="url|extmetadata|mime",
-                       iiurlwidth=500, iiextmetadatafilter="LicenseShortName|Attribution|LicenseUrl|Credit|Artist|Restrictions")
+        try:
+            group = query("en.wikipedia.org",prop="images",imlimit=100,redirects=1,titles=titles.get(name,name))
+            filenames = [im["title"] for p in group["pages"] for im in p.get("images",[])
+                         if im["title"].lower().endswith((".jpg",".jpeg")) and "logo" not in im["title"].lower()]
+            def score(filename):
+                return sum(len(t) for t in query_text.lower().split() if t in filename.lower())
+            filenames = sorted(filenames,key=score,reverse=True)[:15]
+            if not filenames:
+                print("Missing",name)
+                continue
+            result = query("commons.wikimedia.org",titles="|".join(filenames), prop="imageinfo", iiprop="url|extmetadata|mime",
+                           iiurlwidth=500, iiextmetadatafilter="LicenseShortName|Attribution|LicenseUrl|Credit|Artist|Restrictions")
+            for page in result.get("pages",[]):
+                page["index"] = -score(page["title"])
+        except Exception as e:
+            print("Skipped",name,str(e))
+            continue
         candidates = [p["imageinfo"][0] for p in sorted(result.get("pages",[]),key=lambda p:p["index"])
                       if p.get("imageinfo") and approved(p["imageinfo"][0])]
-        for j,f in enumerate(candidates[:3]):
+        for j,f in enumerate(candidates[:4]):
             options["%02d-%d" % (i,j)] = f
         print(name,len(candidates))
     elif name in photos:
@@ -108,7 +122,7 @@ for i,name in enumerate(names):
 print("Available",len(options))
 for key,f in options.items():
     try:
-        time.sleep(1.05)
+        time.sleep(0.85)
         b = get(f["thumburl"])
         (out / (key+".img")).write_bytes(b)
         print(key,len(b))
