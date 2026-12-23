@@ -32,6 +32,8 @@ async function play(browser, url, mobile) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const errors = [];
+    const outside = [];
+    page.on("request", r => { if (r.url().startsWith("https:")) outside.push(r.url()); });
     page.on("pageerror", error => errors.push(error.message));
     const find = selector => page.locator(selector);
     const press = selector => mobile ? find(selector).tap() : find(selector).click();
@@ -50,6 +52,8 @@ async function play(browser, url, mobile) {
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), url);
     await page.evaluate(() => document.fonts.ready);
+    await snap("choose");
+    await press('[data-action="static"]');
     assert.equal(await find("#name").textContent(), "Kyoto");
     assert.equal(await find("a.creator").innerText(), "Made by Prakhar Pandey");
     assert.equal(await find("a.creator").getAttribute("href"), "https://p-prakhar.github.io/");
@@ -175,6 +179,7 @@ async function play(browser, url, mobile) {
     assert.equal(await find(photos).getAttribute("aria-current"),"page");
     await press(play);
     assert.equal(await find("#name").textContent(),regular);
+    assert.deepEqual(outside,[]);
     assert.deepEqual(errors, []);
     console.log(variant, "TerraInstinct road layer, photo quiz, saved sets, offline review and replay passed");
   } finally { await context.close(); }
@@ -185,7 +190,12 @@ module.exports = async browser => {
   await new Promise((resolve,reject) => server.once("error",reject).listen(0,"127.0.0.1",resolve));
   try {
     const url = "http://127.0.0.1:"+server.address().port+"/terra/";
+    if(process.env.TERRA_LIVE_MAP==="1"){
+      await require("./online.cjs")(browser,url);
+      return;
+    }
     await play(browser,url,false);
     await play(browser,url,true);
+    await require("./adaptive.cjs")(browser,url);
   } finally { server.close(); }
 };

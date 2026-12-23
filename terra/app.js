@@ -42,6 +42,68 @@ function refreshRoads(){
 const toggles=(list,obj)=>list.map(k=>`<label class="switchrow">${labels[k]}<input type="checkbox" role="switch" data-option="${k}" ${obj[k]?'checked':''}></label>`).join('');
 let db=initialState(),places=[],countries,world,heatmap,draft,activeDialog,activated=false,installPrompt,toastTimer,ctx,storageFail=false;
 const session=()=>db[db.mode],current=()=>places[session().ids[session().index]],result=()=>session().results[session().index];
+let stream;
+function speedText(){
+  const {speed,reason,quality}=stream.link();
+  const label=reason||(!speed?'Speed unavailable':quality===2?'Fast connection':'Limited bandwidth');
+  const rate=speed?`≈ ${Number(speed.toFixed(speed<1?2:1))} Mbps`:'';
+  return [rate,label].filter(Boolean).join(' · ');
+}
+function updateMapInfo(){
+  const active=db.settings.mapMode==='dynamic';
+  const roads=active&&stream.tiles.some(t=>t.roads);
+  const terrain=active&&stream.tiles.some(t=>t.terrain);
+  $('tileCredits').hidden=!roads&&!terrain;
+  $('roadCredits').hidden=!roads;
+  $('reliefCredits').hidden=!terrain;
+  $('layers').classList.toggle('onlineDetail',roads||terrain);
+  $('layers').title='Map layers · '+(active?'Dynamic':'Static')+' · '+stream.status;
+  for(const el of document.querySelectorAll('[data-speed]'))el.textContent=speedText();
+  for(const el of document.querySelectorAll('[data-map-status]'))el.textContent=stream.status;
+}
+function chooseMap(){
+  const mode=db.settings.mapMode;
+  const option=(id,ic,title,detail)=>`<button class="mapOption" data-action="${id}">
+    <span class="mapMark">${icon(ic)}</span>
+    <span><strong>${title}${mode===id?icon('check'):''}</strong><small>${detail}</small></span>
+    ${icon('chevron-down')}</button>`;
+  show('maps','Choose your map',`<div class="linkReading">${icon('gauge')}<span data-speed>${speedText()}</span></div>
+    <div class="mapOptions">
+    ${option('dynamic','route','Dynamic','Stream detailed roads and shaded terrain as you zoom. Adjusts to your connection.')}
+    ${option('static','cloud-off','Static','Use just the built-in map. Play offline after the first download.')}
+    </div>
+    <p class="note">Dynamic mode requests visible map areas from OpenFreeMap and AWS. Your speed estimate stays on this device.</p>
+    <p class="choiceFoot">${icon('layers')}Change anytime in Layers or Settings.</p>`);
+}
+function setMapMode(settings,mode){
+  if(mode==='dynamic'&&!settings.triedDynamic){
+    settings.roads=settings.terrain=true;
+    settings.triedDynamic=true;
+  }
+  settings.mapMode=mode;
+}
+function applyMapMode(mode){
+  setMapMode(db.settings,mode);
+  closeModal();syncUI();save();
+  if(mode==='dynamic')toast(stream.link().reason||(world.s<24?'Zoom in for more detail':'Dynamic map enabled'));
+}
+function terrainCredits(){
+  show('sources','Terrain credits',`<p>Shaded relief is calculated from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles on AWS</a>.</p>
+    <ul class="sourceList">
+      <li>ArcticDEM uses DigitalGlobe imagery with support from the National Science Foundation, awards 1043681, 1559691 and 1542736.</li>
+      <li>Australia © Commonwealth of Australia (Geoscience Australia) 2017.</li>
+      <li>Austria © offene Daten Österreichs, Digitales Geländemodell (DGM) Österreich.</li>
+      <li>Canada includes information under the Open Government Licence – Canada.</li>
+      <li>EU-DEM uses EU-funded Copernicus information.</li>
+      <li>Global ETOPO1 from NOAA. Global GMTED2010, SRTM and US 3DEP courtesy of the U.S. Geological Survey.</li>
+      <li>Mexico, INEGI Continental relief, 2016.</li>
+      <li>New Zealand © 2011 Crown copyright, Land Information New Zealand and the New Zealand Government. All rights reserved.</li>
+      <li>Norway © Kartverket.</li>
+      <li>United Kingdom © Environment Agency copyright and/or database right 2015. All rights reserved.</li>
+    </ul>
+    <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener noreferrer">Terrain data licenses</a>`);
+}
+
 function toast(msg){
   clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').hidden=false;
   toastTimer=setTimeout(()=>$('toast').hidden=true,2500);
@@ -80,7 +142,7 @@ function syncUI(){
     const active=el.dataset.action===({regular:'play',study:'review',photos:'photos'})[db.mode];
     el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
   }
-  world.layers=db.settings;refreshRoads();world.schedule();
+  world.layers=db.settings;world.updateZoomLimit?.();refreshRoads();world.schedule();
 }
 function showRound(){
   const s=session(),p=current();
@@ -132,7 +194,9 @@ function advance(){
   s.index++;s.pin=null;showRound();
 }
 function closeLayers(){$('layerPanel').hidden=true;$('layers').setAttribute('aria-expanded','false')}
-function closeModal(){modal.close();activeDialog='';if(heatmap){heatmap.observe.disconnect();heatmap=null}}
+function closeModal(){
+  if(activeDialog==='maps'&&!db.settings.mapMode){db.settings.mapMode='static';save()}
+  modal.close();activeDialog='';if(heatmap){heatmap.observe.disconnect();heatmap=null}}
 function show(name,title,html,wide=false){
   closeLayers();activeDialog=name;
   if(heatmap){heatmap.observe.disconnect();heatmap=null}
@@ -202,7 +266,11 @@ function settings(){
   const categories=photos?'':'<h3>Places</h3>'+choice(['Mixed',...CATEGORIES],'category',-1);
   show('settings',photos?'Photo settings':'Game settings',`${categories}
   <h3>Difficulty</h3>${choice(LEVELS,photos?'photoDifficulty':'difficulty',1)}<p id="pool" class="note"></p>
-  <h3>Map & sound</h3>${layerOptions(draft)}${toggles(['sound'],draft)}
+  <h3>Map detail</h3>
+  <div class="choices" id="mapSetting">${['dynamic','static'].map(m=>`<button data-map-choice="${m}" aria-pressed="${draft.mapMode===m}">${m==='dynamic'?'Dynamic':'Static'}</button>`).join('')}</div>
+  <p class="note" data-speed>${speedText()}</p>
+  <p class="note">Dynamic loads the viewed area from OpenFreeMap and AWS when your connection allows. Static uses the built-in map.</p>
+  <h3>Map & sound</h3><div id="layerSettings">${layerOptions(draft)}</div>${toggles(['sound'],draft)}
   <p id="warning" class="note warn" hidden></p>
   <div class="actions">${action('close','Cancel','secondary')}${action('apply','Save settings')}</div>`);
   updateDraft();
@@ -223,13 +291,13 @@ function help(){
   const tip=(ic,txt)=>`<div class="hintRow">${icon(ic)}<p>${txt}</p></div>`;
   show('help','How to play',tip('map-pin','<strong>Find the place at the top.</strong> Tap or click the map to drop a pin. Tap again to adjust it, then choose <strong>Guess</strong>.')+
     tip('landmark','<strong>Photos</strong> gives you five landmarks with the names and countries hidden. Tap a photo to enlarge it. Switch back to Play to resume your other set.')+
-    tip('move','<strong>Drag to pan.</strong> Pinch, scroll or use + and − to zoom. Turn on the road network in Layers and zoom in to see smaller roads.')+
+    tip('move','<strong>Drag to pan.</strong> Scroll or use + and − to zoom. Choose <strong>Dynamic</strong> in Layers for online road and terrain detail. Pinch closer to see smaller roads.')+
     tip('compass','<strong>After a guess, tap the clue</strong> to explore the area. Distances to nearby cities are measured in a straight line.')+
     tip('target','<strong>Get within 25 km for 5,000 points.</strong> Your pin is yellow. The answer is mint green. Scores decrease with distance.')+
     tip('infinity','<strong>Play as many sets as you like.</strong> Each has five places. Open Review for misses over 250 km, or change categories in Settings.')+
     `<details><summary>Keyboard controls</summary><p>Use the arrow keys to place or move a pin. Hold Shift for larger steps. + and − zoom, 0 resets the view, Enter confirms or advances, and Escape clears your pin.</p></details>
     <details><summary>Install on your phone</summary><p>In Chrome, open the browser menu and choose Install app or Add to Home screen. In Safari, use Share, then Add to Home Screen. Open it online once to cache the map.</p>${installPrompt?action('install','Install TerraInstinct','link'):''}</details>
-    <details><summary>Map, photo & data credits</summary><p class="note">Natural Earth geography, populated places and <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/">generalized roads</a>, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. These are approximate and intended for play. Landmark photographs from Wikimedia Commons. See <a href="licenses/photos.html" target="_blank" rel="noopener">all photographers and licenses</a>.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>.</p></details>
+    <details><summary>Map, photo & data credits</summary><p class="note">Natural Earth geography, populated places and <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/">generalized roads</a>, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. Dynamic roads via <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://openmaptiles.org/">© OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <button class="sourceLink" data-action="terrainCredits">Terrain credits</button>. Map features are approximate. Landmark photographs from Wikimedia Commons. See <a href="licenses/photos.html" target="_blank" rel="noopener">all photographers and licenses</a>.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>.</p></details>
     <div class="credits"><span>Made by <a href="https://p-prakhar.github.io/">Prakhar Pandey</a></span><a href="https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra" target="_blank" rel="noopener noreferrer">Source on GitHub</a></div>
     ${action('close','Got it','primary wfull')}`);
 }
@@ -249,6 +317,8 @@ async function shareGame(){
 }
 const actions={
   share:shareGame,
+  chooseMap,terrainCredits,
+  dynamic:()=>applyMapMode('dynamic'),static:()=>applyMapMode('static'),
   postcard:openPostcard,
   focusPlace:()=>{
     closeModal();
@@ -273,10 +343,17 @@ const actions={
   guess,next:advance,
   undo:()=>{if(result())return;session().pin=world.pin=null;world.schedule();dock();save()},
   layers:()=>{
+    $('toast').hidden=true;
     const panel=$('layerPanel');
     panel.hidden=!panel.hidden;
     $('layers').setAttribute('aria-expanded',!panel.hidden);
-    if(!panel.hidden)panel.innerHTML=layerOptions(db.settings)+'<p class="layerHint">Zoom in for smaller roads</p>';
+    if(!panel.hidden){
+      const mode=db.settings.mapMode==='dynamic'?'Dynamic':'Static';
+      panel.innerHTML=`<button class="changeMap" data-action="chooseMap">
+        <strong>${mode} map</strong>${icon('chevron-down')}
+        <span data-speed></span><span data-map-status></span></button>`+layerOptions(db.settings);
+      updateMapInfo();
+    }
   },
   plus:()=>world.zoom(1.75),minus:()=>world.zoom(1/1.75),fit:()=>world.reset(true,true),
   apply:()=>{
@@ -298,6 +375,12 @@ document.addEventListener('click',e=>{
   if(!b)return;
   if(b.dataset.action==='retry'){location.reload();return}
   if(!activated)return;
+  if(b.dataset.mapChoice){
+    setMapMode(draft,b.dataset.mapChoice);
+    for(const item of b.parentNode.children)item.setAttribute('aria-pressed',item===b);
+    $('layerSettings').innerHTML=layerOptions(draft);
+    return;
+  }
   if(b.dataset.field){
     draft[b.dataset.field]=+b.dataset.value;
     for(const item of b.parentNode.children)item.setAttribute('aria-pressed',item===b);
@@ -351,9 +434,11 @@ async function start(){
   }else{
     photos.then(()=>{if(activated&&result())renderPostcard()}).catch(()=>{});
   }
-  world=new World($('world'),{place:setPin,layers:db.settings});
+  stream=new MapStream(updateMapInfo);
+  world=new World($('world'),{place:setPin,layers:db.settings,stream});
   if(!db.regular)db.regular=newSet(db,places);
   activated=true;$('load').hidden=true;showRound();
+  if(!db.settings.mapMode)chooseMap();
   geometry('detail').then(m=>{atlas.detail=m;world.schedule()}).catch(()=>{});
   document.fonts.ready.then(()=>world.schedule());
   if('serviceWorker' in navigator&&window.isSecureContext&&window.top===window){
