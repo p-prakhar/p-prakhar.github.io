@@ -1,30 +1,33 @@
-name: Check TerraInstinct map sources
+name: Check live TerraInstinct tiles in Chrome
 on:
   push:
     branches: [feature/terra-dynamic]
-    paths: ['.github/workflows/terra-online.yml']
+    paths: ['.github/workflows/terra-online.yml', 'terra/*.js', 'test/terra/online.cjs']
 permissions:
   contents: read
 jobs:
-  sources:
+  tiles:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
-      - name: Test a road and a relief tile over Kyoto
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise the label-free road and relief renderers with real data
         run: |
-          node <<'JS'
-          const x = Math.floor((135.75+180)*512/360);
-          const y = Math.floor((1-Math.asinh(Math.tan(35*Math.PI/180))/Math.PI)*256);
-          const tests=[
-            'https://tiles.openfreemap.org/planet/latest/'+[9,x,y].join('/')+'.pbf',
-            'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+[9,x,y].join('/')+'.png'
-          ];
-          for(const url of tests){
-            try{
-              const r = await fetch(url,{headers: {Origin:'https://p-prakhar.github.io',Referer:'https://p-prakhar.github.io/'}});
-              const buf = Buffer.from(await r.arrayBuffer());
-              console.log('map check',url,r.status,r.headers.get('access-control-allow-origin'),r.headers.get('content-type'),buf.length,buf.subarray(0,8).toString('hex'),buf.includes('transportation'));
-              if(!r.ok || !r.headers.get('access-control-allow-origin'))process.exitCode=1;
-            }catch(e){console.error(e);process.exitCode=1}
-          }
+          mkdir _site
+          cp -r terra _site/
+          npm install --prefix "$RUNNER_TEMP/edition" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          TERRA_LIVE_MAP=1 NODE_PATH="$RUNNER_TEMP/edition/node_modules" node <<'JS'
+          (async()=>{
+            const browser=await require('playwright-core').chromium.launch({channel:'chrome'});
+            try{await require('./test/terra/browser.cjs')(browser)}
+            finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1})
           JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-proof
+          path: proofs/*.png
+          retention-days: 1

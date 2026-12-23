@@ -32,6 +32,8 @@
 <link rel="preload" href="fonts/SpaceGrotesk_700Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="map.js" defer></script>
+<script src="tiles.js" defer></script>
+<script src="detail.js" defer></script>
 <script src="game.js" defer></script>
 <script src="postcards.js" defer></script>
 <script src="app.js" defer></script>
@@ -75,6 +77,10 @@
   <button class="glass icon" aria-label="Fit world" title="Fit world (0)" data-action="fit"><i data-icon="scan"></i></button>
  </div>
  <div id="layerPanel" class="glass" hidden></div>
+ <div id="tileCredits" hidden>
+  <span id="roadCredits"><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></span>
+  <button data-action="terrainCredits" id="reliefCredits">Mapzen terrain</button>
+ </div>
  <div id="dock" class="glass" aria-live="polite"></div>
  <div id="toast" role="status" hidden></div>
  <div id="load" role="status">Preparing the atlas…</div>

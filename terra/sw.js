@@ -1,5 +1,5 @@
-const VERSION='terra-instinct-pages-v2';
-const files=['./','index.html','style.css','brand.svg','icons.svg','game.js','map.js','postcards.js','app.js','manifest.webmanifest','icon-192.png','icon-512.png','fonts/DMSans_400Regular.ttf','fonts/DMSans_700Bold.ttf','fonts/DMMono_400Regular.ttf','fonts/SpaceGrotesk_700Bold.ttf','fonts/Flags.ttf','data/shelf.webp','data/terrain.webp','data/overview.bin','data/detail.bin','data/places.json','data/roads.bin','data/postcards.json','data/photos.bin','licenses/photos.html'];
+const VERSION='terra-instinct-pages-v3';
+const files=['./','index.html','style.css','brand.svg','icons.svg','game.js','map.js','tiles.js','detail.js','postcards.js','app.js','manifest.webmanifest','icon-192.png','icon-512.png','fonts/DMSans_400Regular.ttf','fonts/DMSans_700Bold.ttf','fonts/DMMono_400Regular.ttf','fonts/SpaceGrotesk_700Bold.ttf','fonts/Flags.ttf','data/shelf.webp','data/terrain.webp','data/overview.bin','data/detail.bin','data/places.json','data/roads.bin','data/postcards.json','data/photos.bin','licenses/photos.html'];
 const allow=new Set(files.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(VERSION);
