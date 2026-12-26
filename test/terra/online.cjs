@@ -83,3 +83,51 @@ module.exports=async (browser,url)=>{
     assert.deepEqual(errors,[]);
   }finally{await context.close()}
 };
+
+// Regional transition over Lake Chad, with roads on and terrain off.
+module.exports.regional=async(browser,url)=>{
+  const context=await browser.newContext({viewport:{width:390,height:744},deviceScaleFactor:1.75,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const page=await context.newPage();
+  try{
+    await page.goto(url);
+    await page.locator('[data-action="dynamic"]').tap();
+    await page.waitForFunction(()=>!!atlas.roads&&!!atlas.detail);
+    await page.evaluate(()=>{
+      db.settings.terrain=false;
+      session().ids[0]=places.find(p=>p.name==='Algiers').id;
+      showRound();
+    });
+    for(const [lon,lat,s,name] of [[16.5,15.5,20,'wide'],[16.5,15.5,28,'near'],[16.5,15.5,45,'closer'],
+      [16.5,15.5,80,'district'],[16.5,15.5,145,'area'],[16.5,15.5,240,'local'],
+      [8,49,28,'europe'],[8,49,80,'urban'],[8,49,145,'close']]){
+      await page.evaluate(([x,y,scale])=>{
+        world.defaultView=false;
+        world.moveTo(x,y,scale,false);
+      },[lon,lat,s]);
+      await page.waitForFunction(()=>!world.moving&&!stream.running.size&&!stream.queue.length);
+      const result=await page.evaluate(()=>{
+        const {w,h,lon,lat,s,sy,mid}=world,x=w/2-lon*s,y=mid+lat*sy;
+        const draw=online=>{
+          const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+          const c=canvas.getContext('2d');
+          c.setTransform(s,0,0,sy,x,y);
+          const atlasRoads=()=>world.paintRoads(c,s,x,y);
+          if(online)stream.roads(c,s,atlasRoads);else atlasRoads();
+          return c.getImageData(0,0,w,h).data;
+        };
+        const a=draw(false),b=draw(true);
+        let coverage=0,built=0,current=0;
+        for(let i=3;i<a.length;i+=4){
+          if(b[i]>64)current++;
+          if(a[i]<=64)continue;
+          built++;
+          if(b[i]>64)coverage++;
+        }
+        return {z:stream.tiles[0]?.z,tiles:stream.tiles.length,loaded:stream.tiles.filter(t=>t.roads).length,
+          built,current,coverage:Math.round(100*coverage/built),tiers:stream.tiles.map(t=>t.roads?.lines.map((p,i)=>p?i:'').join(''))};
+      });
+      console.log('REGIONAL',name,JSON.stringify(result));
+      await page.screenshot({path:'proofs/region-'+name+'.png'});
+    }
+  }finally{await context.close()}
+};

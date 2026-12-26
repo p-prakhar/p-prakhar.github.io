@@ -214,6 +214,7 @@ module.exports = async browser => {
       await require("./online.cjs")(browser,url);
       return;
     }
+    await require("./online.cjs").regional(browser,url).catch(e=>console.log("Region check",e.stack));
     await play(browser,url,false);
     await play(browser,url,true);
     await require("./adaptive.cjs")(browser,url);
