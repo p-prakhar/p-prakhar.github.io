@@ -76,11 +76,12 @@
   <button id="mode" data-action="settings" class="glass"><i data-icon="sliders-horizontal"></i><span id="modeLabel">Mixed · Medium</span></button>
  </div>
  <div class="mapTools">
-  <button class="glass icon" id="layers" title="Map layers" aria-label="Map layers" aria-expanded="false" data-action="layers"><i data-icon="layers"></i></button>
+  <button class="glass icon" id="layers" aria-controls="layerPanel" title="Map layers" aria-label="Map layers" aria-expanded="false" data-action="layers"><i data-icon="layers"></i></button>
   <div class="glass zoom"><button class="icon" title="Zoom in (+)" aria-label="Zoom in" data-action="plus"><i data-icon="plus"></i></button><button class="icon" title="Zoom out (−)" aria-label="Zoom out" data-action="minus"><i data-icon="minus"></i></button></div>
   <button class="glass icon" aria-label="Fit world" title="Fit world (0)" data-action="fit"><i data-icon="scan"></i></button>
  </div>
- <div id="layerPanel" class="glass" hidden></div>
+ <div id="layerPanel" role="group" aria-label="Map layers" class="glass" hidden></div>
+ <div id="mapHint" role="status" hidden></div>
  <div id="tileCredits" hidden>
   <span id="roadCredits"><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></span>
   <button data-action="terrainCredits" id="reliefCredits">Mapzen terrain</button>

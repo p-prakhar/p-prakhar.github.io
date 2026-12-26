@@ -53,7 +53,9 @@ async function play(browser, url, mobile) {
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), url);
     await page.evaluate(() => document.fonts.ready);
     await snap("choose");
+    assert.equal(await find('.inspiration a').getAttribute('href'),'https://pinstinct.tomjwatson.com/');
     await press('[data-action="static"]');
+    assert.ok(await find(guess).isDisabled());
     assert.equal(await find("#name").textContent(), "Kyoto");
     assert.equal(await find("a.creator").innerText(), "Made by Prakhar Pandey");
     assert.equal(await find("a.creator").getAttribute("href"), "https://p-prakhar.github.io/");
@@ -65,6 +67,7 @@ async function play(browser, url, mobile) {
     await press('[data-action="help"]');
     assert.equal(await find('.credits a').last().getAttribute("href"),
       "https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra");
+    await snap('help');
     await press(close);
     await press("#layers");
     const roads = '#layerPanel [data-option="roads"]';
@@ -101,16 +104,32 @@ async function play(browser, url, mobile) {
     assert.ok(coverage[0]>5 && coverage[1]===0 && coverage[2]>100 && coverage[3]===0,
       "Expected roads in India only, saw "+coverage);
     await snap("layers");
-    await press("#layers");
+    // A tap outside the open Layers panel dismisses it without placing a pin.
+    const point={position:{x:45,y:Math.round(page.viewportSize().height*.48)}};
+    if(mobile)await find('#world').tap(point);
+    else await find('#world').click(point);
+    assert.ok(await find('#layerPanel').isHidden());
+    assert.ok(await find(guess).isDisabled());
     for (let n=1; n<=5; n++) {
       assert.equal(await find("#round").textContent(), String(n));
       await press("#world");
+      assert.ok(await find(guess).isEnabled());
+      if(n===1)await snap("pin");
       await press(guess);
       await find(next).waitFor();
       if (n===1) {
+        // Reload an existing v1 save that predates the building preference.
+        const expected=await page.evaluate(()=>{
+          const data=JSON.parse(localStorage.getItem(key));
+          delete data.settings.buildings;
+          localStorage.setItem(key,JSON.stringify(data));
+          return data;
+        });
         await context.setOffline(true);
         await page.reload();
         await find(next).waitFor();
+        expected.settings.buildings=true;
+        assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(key))),expected);
         await photoReady();
         assert.ok(await find("#layers use").evaluate(el=>el.getBBox().width>0));
         assert.ok(await find('[data-action="share"] use').evaluate(el=>el.getBBox().width>0));
@@ -195,9 +214,12 @@ module.exports = async browser => {
       await require("./online.cjs")(browser,url);
       return;
     }
+    await require("./online.cjs")(browser,url).catch(e=>console.log("Provider check",e.stack));
     await play(browser,url,false);
     await play(browser,url,true);
     await require("./adaptive.cjs")(browser,url);
     await require("./social.cjs")(browser,url);
+    // Temporary live tile measurement for this branch only.
+
   } finally { server.close(); }
 };

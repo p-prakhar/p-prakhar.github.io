@@ -3,6 +3,10 @@
 const assert=require('node:assert/strict');
 const road=Buffer.from("GjZ4AgoOdHJhbnNwb3J0YXRpb24SEBICAAAYAiIICQAACoBAgEAaBWNsYXNzIgkKB3ByaW1hcnk=","base64");
 
+// A track plus two buildings grouped in one feature, one with a courtyard.
+// The shared render_min_height and render_height are 3 m and 38 m.
+const block=Buffer.from('GjR4AgoOdHJhbnNwb3J0YXRpb24SEBICAAAYAiIICQAACoBAgEAaBWNsYXNzIgcKBXRyYWNrGnF4AgoIYnVpbGRpbmcSORIEAAABARgDIi8JgBCAEBqAIAAAgCD/HwAPCYAI/xcaAIAQgBAAAP8PDwmAEAAagAQAAIAE/wMADxoNcmVuZGVyX2hlaWdodBoRcmVuZGVyX21pbl9oZWlnaHQiAigmIgIoAw==','base64');
+
 module.exports=async (browser,url)=>{
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await context.newPage(),requests=[],errors=[];
@@ -18,7 +22,7 @@ module.exports=async (browser,url)=>{
     world.defaultView=false;
     world.moveTo(a,b,k,false);
   },[lon,lat,s]);
-  let png,fail=false;
+  let png,fail=false,hold,release;
   try{
     await page.addInitScript(()=>{
       Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),{downlink:8.6,saveData:false,effectiveType:'4g'})});
@@ -27,7 +31,9 @@ module.exports=async (browser,url)=>{
       const target=new URL(route.request().url());
       const terrain=target.hostname==='s3.amazonaws.com';
       requests.push(target);
-      await route.fulfill({body:terrain?png:road,status:fail?503:200,
+      if(hold)await hold;
+      const streets=target.pathname.includes('/latest/14/')?block:road;
+      await route.fulfill({body:terrain?png:streets,status:fail?503:200,
         headers:{'Access-Control-Allow-Origin':'*'},contentType:terrain?'image/png':'application/vnd.mapbox-vector-tile'});
     });
     await page.goto(url);
@@ -65,6 +71,66 @@ module.exports=async (browser,url)=>{
     assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.roads.lines[1]&&t.terrain)));
     assert.ok(await page.locator('#tileCredits').isVisible());
     assert.ok(requests.every(r=>['s3.amazonaws.com','tiles.openfreemap.org'].includes(r.hostname)&&!r.search));
+    // Freeze the network at a level boundary. The original regression
+    // dropped every road between the end of the pinch and the first reply.
+    hold=new Promise(done=>release=done);
+    await move(135.75,35,840);
+    await page.waitForFunction(()=>!world.moving&&stream.running.size>0);
+    const coverage=await page.evaluate(()=>({
+      wanted:stream.tiles.length,exact:stream.tiles.filter(t=>t.roads).length,
+      retained:stream.parts.filter(t=>t.roads?.data.lines[1]&&t.terrain).length,
+      previous:stream.parts.every(t=>t.roads.tile.z<stream.tiles[0].z)
+    }));
+    assert.ok(coverage.previous&&coverage.exact===0&&coverage.retained===coverage.wanted&&coverage.wanted>0);
+    assert.ok(await page.locator('#tileCredits').isVisible());
+    const started=requests.length;
+    await move(135.75001,35,840);
+    await page.waitForFunction(()=>!world.moving);
+    assert.equal(requests.length,started,'tiny pan reissued active downloads');
+    release();hold=null;
+    await ready();
+    assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.roads&&t.terrain)));
+
+    // Two quick zoom presses must accumulate even during an animation.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{actions.plus();actions.plus()});
+    await page.waitForFunction(()=>Math.abs(world.s-840*1.75**2)<.001&&!world.moving);
+    await ready();
+    await page.emulateMedia({reducedMotion:'reduce'});
+
+    // At street level the same responses provide paths and footprints.
+    await page.locator('#layers').focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await page.locator('[data-action=chooseMap]').evaluate(el=>el===document.activeElement));
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#layers').evaluate(el=>el===document.activeElement));
+    await click('#layers');
+    await click('[data-action=streets]');
+    await ready();
+    await page.waitForFunction(()=>stream.images.size&&!stream.drawing);
+    assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.z===14&&t.roads.lines[4]&&stream.images.get(t.id)?.count===2)));
+    const pixels=await page.evaluate(()=>{
+      const {image}=stream.images.get(stream.tiles[0].id);
+      const c=new OffscreenCanvas(128,128).getContext('2d');
+      c.drawImage(image,0,0,128,128);
+      return [40,64,116].map(x=>c.getImageData(x,51,1,1).data[3]);
+    });
+    assert.deepEqual(pixels,[255,0,255],'expected two roofs and a clear courtyard');
+    const closeCount=requests.length;
+    await click('#layers');
+    await click('[data-option=buildings]');
+    await click('#layers');
+    assert.equal(requests.length,closeCount);
+    assert.ok(await page.evaluate(()=>!db.settings.buildings&&!session().pin));
+    hold=new Promise(done=>release=done);
+    await move(135.75,35,6500);
+    await page.waitForFunction(()=>!world.moving&&stream.running.size>0);
+    assert.ok(await page.evaluate(()=>stream.tiles[0].z===13&&stream.parts.some(t=>t.roads?.tile.z===14)),
+      'zooming out should retain available child tiles');
+    release();hold=null;
+    await ready();
+    await move(135.75,35,420);
+    await ready();
     await network({effectiveType:'3g',downlink:1.4});
     await ready();
     assert.ok(await page.evaluate(z=>stream.quality===1&&stream.tiles.length<=9&&stream.tiles[0].z<z,high[1]));
@@ -105,5 +171,5 @@ module.exports=async (browser,url)=>{
     await page.locator('#dock [data-action=next]').waitFor();
     assert.deepEqual(errors,[]);
     console.log('TerraInstinct dynamic mode, bandwidth change, Save-Data, offline switch, provider outage and static recovery passed');
-  }finally{await context.close()}
+  }finally{release?.();await context.close()}
 };
