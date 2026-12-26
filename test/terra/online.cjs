@@ -99,7 +99,7 @@ module.exports.regional=async(browser,url)=>{
     });
     for(const [lon,lat,s,name] of [[16.5,15.5,20,'wide'],[16.5,15.5,28,'near'],[16.5,15.5,45,'closer'],
       [16.5,15.5,80,'district'],[16.5,15.5,145,'area'],[16.5,15.5,240,'local'],
-      [8,49,28,'europe'],[8,49,80,'urban'],[8,49,145,'close']]){
+      [8,49,28,'europe'],[8,49,80,'urban'],[8,49,145,'close'],[16.5,12.2,380,'sparse9'],[77.2,28.6,80,'delhi']]){
       await page.evaluate(([x,y,scale])=>{
         world.defaultView=false;
         world.moveTo(x,y,scale,false);
@@ -124,7 +124,7 @@ module.exports.regional=async(browser,url)=>{
           if(b[i]>64)coverage++;
         }
         return {z:stream.tiles[0]?.z,tiles:stream.tiles.length,loaded:stream.tiles.filter(t=>t.roads).length,
-          built,current,coverage:Math.round(100*coverage/built),tiers:stream.tiles.map(t=>t.roads?.lines.map((p,i)=>p?i:'').join(''))};
+          built,current,coverage:Math.round(100*coverage/built),lengths:stream.tiles.map(t=>Math.round(t.roads?.roadLength*10)/10)};
       });
       console.log('REGIONAL',name,JSON.stringify(result));
       await page.screenshot({path:'proofs/region-'+name+'.png'});

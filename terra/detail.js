@@ -335,27 +335,35 @@ class MapStream {
   roads(c,s,fallback){
     const visible=this.parts.filter(t=>t.roads);
     if(!visible.length){fallback();return}
-    // Regional tiles often contain only motorways, or just water. Add them
-    // to the atlas. Fade the generalised paths out as their 1/180 degree
-    // coordinates become visible on screen. Keep full coverage in gaps.
-    const opacity=clamp((360-s)/240,0,1);
-    if(opacity===1)fallback();
+    // A valid regional tile may have only a few highways, or no roads.
+    // Keep the atlas underneath those tiles longer. Where the network is
+    // dense, retire the coarser geometry early to avoid double highways.
+    const sparse=({roads})=>roads.tile.z<=9&&roads.data.roadLength<8;
+    const denseFade=clamp((110-s)/70,0,1);
+    const sparseFade=clamp((360-s)/120,0,1);
+    const opacity=t=>sparse(t)?sparseFade:denseFade;
+    const covered=visible.filter(t=>opacity(t)<1);
+    if(!covered.length)fallback();
     else{
-      c.beginPath();
-      for(const {area:t} of visible)c.rect(t.west,-t.north,t.span,t.north-t.south);
-      if(opacity>0){
-        c.save();c.clip();c.globalAlpha=opacity;fallback();c.restore();
-      }
-      c.rect(-180,-90,360,180);
-      c.save();c.clip('evenodd');fallback();c.restore();
+      // Clip once per opacity, never redraw the entire atlas per tile.
+      const draw=(parts,alpha,outside)=>{
+        c.save();c.beginPath();
+        if(outside)c.rect(-180,-90,360,180);
+        for(const {area:t} of parts)c.rect(t.west,-t.north,t.span,t.north-t.south);
+        c.clip('evenodd');c.globalAlpha=alpha;fallback();c.restore();
+      };
+      draw(covered,1,true);
+      const fading=covered.filter(t=>opacity(t)>0);
+      if(fading.length)draw(fading,opacity(fading[0]),false);
     }
     c.lineJoin='round';c.lineCap='round';
-    for(const {area,roads} of visible){
+    for(const part of visible){
+      const {area,roads}=part;
       c.save();this.clip(c,area);
       const f=this.fade(roads),parent=f<1&&this.parent(roads.tile,'roads');
       if(parent){
         c.globalAlpha=1-f;this.streets(c,s,parent);c.globalAlpha=f;
-      }else if(opacity===1)c.globalAlpha=f;
+      }else if(opacity(part)===1)c.globalAlpha=f;
       this.streets(c,s,roads);
       c.restore();
     }
