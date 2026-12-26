@@ -31,6 +31,14 @@ module.exports=async (browser,url)=>{
       await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length>0&&!stream.queue.length&&!stream.running.size,
         null,{timeout:30000});
       console.log('Loaded',name,await page.evaluate(()=>[stream.status,stream.drawing,stream.images.size,stream.tiles.map(x=>x.roads?.blocks?.byteLength)]));
+      if(name==='blocks')console.log('Probe block',await page.evaluate(()=>{
+        const t=stream.tiles.find(x=>x.roads?.blocks);
+        if(!t)return;
+        const start=performance.now();
+        let polygons=0;
+        vectorPaths(t.roads.blocks,null,(extent,height,base,read)=>{polygons++;read(new Path2D())});
+        return [polygons,performance.now()-start,navigator.serviceWorker.controller?.scriptURL];
+      }));
       await page.waitForFunction(()=>!stream.drawing);
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const details=await page.evaluate(()=>({
@@ -61,9 +69,13 @@ module.exports=async (browser,url)=>{
         await page.locator('#layers').tap();
         await shot("layers");
         await page.locator('#layers').tap();
-        await page.route('https://**/*',async route=>{
-          await new Promise(resolve=>setTimeout(resolve,650));
-          await route.continue().catch(()=>{});
+        await page.evaluate(()=>{
+          const send=window.fetch;
+          window.fetch=async (...args)=>{
+            if(String(args[0]).startsWith('https://'))await new Promise(r=>setTimeout(r,650));
+            return send(...args);
+          };
+          window.unpause=()=>{window.fetch=send};
         });
         await page.evaluate(()=>world.moveTo(135.75,35,840,false));
         await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length&&stream.queue.length+stream.running.size>0);
@@ -72,7 +84,7 @@ module.exports=async (browser,url)=>{
           exact:stream.tiles.filter(t=>t.roads).length,zoom:stream.tiles[0].z})));
         await shot('refining');
         await page.waitForFunction(()=>!stream.running.size&&!stream.queue.length);
-        await page.unrouteAll({behavior:'wait'});
+        await page.evaluate(()=>window.unpause());
       }
     }
     assert.deepEqual(errors,[]);

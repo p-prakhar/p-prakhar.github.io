@@ -172,6 +172,7 @@ function drawBlocks(buffer,latitude,canvas){
     const top=lift(height),floor=Math.min(top,lift(base));
     shapes.push({rings,path,bottom,top,floor,scale:size/extent});
   });
+  console.log('worker parsed',shapes.length);
   shapes.sort((a,b)=>a.bottom-b.bottom||a.top-b.top);
   for(const {rings,path,top,floor,scale} of shapes){
     c.setTransform(scale,0,0,scale,0,0);
@@ -199,13 +200,16 @@ function drawBlocks(buffer,latitude,canvas){
 }
 
 if(typeof document==='undefined'&&typeof self!=='undefined'){
+  console.log('worker boot');
   self.onmessage=({data:{buffer,latitude,size}})=>{
     try{
+      console.log('worker received',buffer.byteLength,size);
       const canvas=new OffscreenCanvas(size,size);
       const count=drawBlocks(buffer,latitude,canvas);
+      console.log('worker drawn',count);
       const image=canvas.transferToImageBitmap();
       self.postMessage({image,count},[image]);
-    }catch{self.postMessage({})}
+    }catch(err){console.log('worker error',err.stack);self.postMessage({})}
   };
 }
 
