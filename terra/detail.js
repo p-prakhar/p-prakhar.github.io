@@ -47,10 +47,11 @@ class MapStream {
     this.key='';
     this.status='';
     this.wake=()=>{
-      this.stop();
+      this.key='';
       // A sample collected on the old connection is no longer useful.
       this.speed=0;
       this.slow=this.rate=0;
+      if(!this.link().quality)this.stop();
       this.blocked={};this.failed.clear();
       this.view?.schedule();
       this.onStatus();
@@ -75,6 +76,7 @@ class MapStream {
     clearTimeout(this.delay);clearTimeout(this.retry);
     for(const task of this.running.values())task.controller.abort();
     this.running.clear();
+    clearTimeout(this.workerTimer);
     this.worker?.terminate();this.worker=null;this.drawing=false;
   }
   setStatus(value){
@@ -181,14 +183,17 @@ class MapStream {
     if(!t)return;
     const size=this.tiles.length<=6?1024:this.tiles.length<=10?768:512;
     const fail=()=>{
+      clearTimeout(this.workerTimer);
       this.noWorker=true;this.drawing=false;
       this.worker?.terminate();this.worker=null;
     };
     try{
       this.worker??=new Worker('tiles.js');
       this.drawing=true;
-      this.worker.onerror=fail;
+      this.worker.onerror=this.worker.onmessageerror=fail;
+      this.workerTimer=setTimeout(fail,5000);
       this.worker.onmessage=({data})=>{
+        clearTimeout(this.workerTimer);
         this.drawing=false;
         this.images.set(t.id,{...data,at:performance.now()});
         // Only evict off-screen images. Never cycle through a wide viewport.

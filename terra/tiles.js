@@ -156,7 +156,7 @@ function vectorPaths(buffer,tile,buildings){
 // Oblique relief on a north-up map. Only the roofs move, never pin positions.
 // Render once per tile off the input thread, including courtyards and parts.
 function drawBlocks(buffer,latitude,canvas){
-  const c=canvas.getContext('2d'),size=canvas.width;
+  const c=canvas.getContext('2d',{willReadFrequently:true}),size=canvas.width;
   const metres=40075016.686*Math.cos(latitude*Math.PI/180)/16384;
   const shapes=[];
   vectorPaths(buffer,null,(extent,height,base,read)=>{
@@ -198,7 +198,7 @@ function drawBlocks(buffer,latitude,canvas){
   return shapes.length;
 }
 
-if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
+if(typeof document==='undefined'&&typeof self!=='undefined'){
   self.onmessage=({data:{buffer,latitude,size}})=>{
     try{
       const canvas=new OffscreenCanvas(size,size);

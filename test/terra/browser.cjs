@@ -200,11 +200,12 @@ module.exports = async browser => {
       await require("./online.cjs")(browser,url);
       return;
     }
+    await require("./online.cjs")(browser,url).catch(e=>console.log("Provider check",e.stack));
     await play(browser,url,false);
     await play(browser,url,true);
     await require("./adaptive.cjs")(browser,url);
     await require("./social.cjs")(browser,url);
     // Temporary live tile measurement for this branch only.
-    await require("./online.cjs")(browser,url).catch(e=>console.log("Provider check",e.message));
+
   } finally { server.close(); }
 };

@@ -5,6 +5,9 @@ module.exports=async (browser,url)=>{
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
   const page=await context.newPage();
   const errors=[];
+  page.on('console',m=>console.log('Browser',m.text().slice(0,200)));
+  page.on('worker',w=>console.log('Started',w.url()));
+  page.on('pageerror',e=>console.log('MapError',e.message));
   page.on("pageerror",err=>errors.push(err.message));
   page.on("requestfailed",req=>console.log(req.url(),req.failure()?.errorText));
   const shot=name=>page.screenshot({path:"proofs/online-"+name+".png"});
@@ -27,6 +30,7 @@ module.exports=async (browser,url)=>{
       },[lon,lat,zoom]);
       await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length>0&&!stream.queue.length&&!stream.running.size,
         null,{timeout:30000});
+      console.log('Loaded',name,await page.evaluate(()=>[stream.status,stream.drawing,stream.images.size,stream.tiles.map(x=>x.roads?.blocks?.byteLength)]));
       await page.waitForFunction(()=>!stream.drawing);
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const details=await page.evaluate(()=>({
