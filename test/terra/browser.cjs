@@ -53,7 +53,9 @@ async function play(browser, url, mobile) {
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), url);
     await page.evaluate(() => document.fonts.ready);
     await snap("choose");
+    assert.equal(await find('.inspiration a').getAttribute('href'),'https://pinstinct.tomjwatson.com/');
     await press('[data-action="static"]');
+    assert.ok(await find(guess).isDisabled());
     assert.equal(await find("#name").textContent(), "Kyoto");
     assert.equal(await find("a.creator").innerText(), "Made by Prakhar Pandey");
     assert.equal(await find("a.creator").getAttribute("href"), "https://p-prakhar.github.io/");
@@ -106,6 +108,7 @@ async function play(browser, url, mobile) {
     for (let n=1; n<=5; n++) {
       assert.equal(await find("#round").textContent(), String(n));
       await press("#world");
+      assert.ok(await find(guess).isEnabled());
       if(n===1)await snap("pin");
       await press(guess);
       await find(next).waitFor();
@@ -201,7 +204,7 @@ module.exports = async browser => {
     await play(browser,url,true);
     await require("./adaptive.cjs")(browser,url);
     await require("./social.cjs")(browser,url);
-    // Temporary pre-change measurement for this branch only.
+    // Temporary live tile measurement for this branch only.
     await require("./online.cjs")(browser,url).catch(e=>console.log("Provider check",e.message));
   } finally { server.close(); }
 };

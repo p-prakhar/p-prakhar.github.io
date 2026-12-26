@@ -4,23 +4,30 @@
 const tileLatitude=t=>Math.atan(Math.sinh(Math.PI*(1-2*t)))/rad;
 const tileRow=lat=>(1-Math.asinh(Math.tan(clamp(lat,-85.05112878,85.05112878)*rad))/Math.PI)/2;
 
-function visibleTiles(w,quality){
+function tileSpec(z,x,y){
+  const n=2**z,span=360/n;
+  return {z,x,y,n,span,west:x*span-180,north:tileLatitude(y/n),south:tileLatitude((y+1)/n),id:z+'/'+x+'/'+y};
+}
+
+function visibleTiles(w,quality,previous){
   const left=w.lon-w.w/(2*w.s),right=w.lon+w.w/(2*w.s);
   const top=tileRow(w.lat+w.mid/w.sy);
   const bottom=tileRow(Math.max(-60,w.lat+(w.mid-w.h)/w.sy));
   // Bound both mobile data use and allocation on very wide or polar views.
   const target=Math.log2(w.s*360/(quality===2?252:465));
   const budget=quality===2?18:9;
-  for(let z=clamp(Math.round(target),5,13);z>=5;z--){
+  // Hysteresis stops a pinch near a level boundary flipping between two grids.
+  const preferred=Math.abs(target-previous)<.62?previous:Math.round(target);
+  for(let z=clamp(preferred,5,14);z>=5;z--){
     const n=2**z,span=360/n;
     const x0=Math.floor((left+180)/span),x1=Math.ceil((right+180)/span);
     const y0=Math.max(0,Math.floor(top*n)),y1=Math.min(n,Math.ceil(bottom*n));
     if((x1-x0)*(y1-y0)>budget)continue;
     const items=[];
     for(let y=y0;y<y1;y++)for(let i=x0;i<x1;i++){
-      const x=((i%n)+n)%n,north=tileLatitude(y/n),south=tileLatitude((y+1)/n);
-      const dx=((i+.5)*span-180-w.lon)*w.s,dy=(w.lat-(north+south)*.5)*w.sy;
-      items.push({z,x,y,n,west:x*span-180,north,south,span,id:z+'/'+x+'/'+y,priority:dx*dx+dy*dy});
+      const tile=tileSpec(z,((i%n)+n)%n,y);
+      const dx=((i+.5)*span-180-w.lon)*w.s,dy=(w.lat-(tile.north+tile.south)*.5)*w.sy;
+      tile.priority=dx*dx+dy*dy;items.push(tile);
     }
     return items.sort((a,b)=>a.priority-b.priority);
   }
@@ -29,8 +36,8 @@ function visibleTiles(w,quality){
 
 // Read road classes and water outlines from the same OpenMapTiles response.
 // No place names or label layers reach the canvas.
-function vectorPaths(buffer,tile){
-  const bytes=new Uint8Array(buffer),text=new TextDecoder();
+function vectorPaths(buffer,tile,buildings){
+  const bytes=new Uint8Array(buffer),text=new TextDecoder(),view=new DataView(buffer);
   const invalid=()=>{throw Error('Invalid vector tile')};
   function integer(reader){
     let value=0;
@@ -53,15 +60,20 @@ function vectorPaths(buffer,tile){
         reader.at=end;
         visit(key,{at,end});
       }else if(wire===1||wire===5){
+        const at=reader.at;
         reader.at+=wire===1?8:4;
         if(reader.at>reader.end)invalid();
+        visit(key,wire===1?view.getFloat64(at,true):view.getFloat32(at,true));
       }else invalid();
     }
   }
-  const str=r=>text.decode(bytes.subarray(r.at,r.end));
-  const levels={motorway:0,trunk:0,primary:1,secondary:1,tertiary:2,minor:2,busway:2,service:3};
-  const lines=[null,null,null,null];
-  let water;
+  const str=r=>{
+    if(!r||typeof r!=='object')invalid();
+    return text.decode(bytes.subarray(r.at,r.end));
+  };
+  const levels={motorway:0,trunk:0,primary:1,secondary:1,tertiary:2,minor:2,busway:2,bus_guideway:2,service:3,track:4,path:4};
+  const lines=[null,null,null,null,null];
+  let water,blocks;
   function draw(range,p,extent){
     const r={...range};
     const delta=()=>{const u=integer(r);return (u>>>1)^-(u&1)};
@@ -72,29 +84,40 @@ function vectorPaths(buffer,tile){
       if((op!==1&&op!==2)||!count||count>(r.end-r.at)/2)invalid();
       for(let i=0;i<count;i++){
         a+=delta();b+=delta();
-        const x=tile.west+a*tile.span/extent,y=-tileLatitude((tile.y+b/extent)/tile.n);
+        // Tile-local paths keep sub-metre positions even on float32 canvases.
+        const x=buildings?a:a*tile.span/extent;
+        const y=buildings?b:tile.north-tileLatitude((tile.y+b/extent)/tile.n);
         if(op===1)p.moveTo(x,y);else p.lineTo(x,y);
       }
     }
   }
-  fields({at:0,end:bytes.length},(key,range)=>{
-    if(key!==3)return;
+  function layer(range){
     const keys=[],values=[],features=[];
     let name='',extent=4096;
+    const use=()=>buildings?name==='building':name==='transportation'||name==='water';
     fields(range,(k,v)=>{
       if(k===1)name=str(v);
-      if(name!=='transportation'&&name!=='water'&&name!=='')return;
+      if(name&&!use())return;
       if(k===2)features.push(v);
       if(k===3)keys.push(str(v));
       if(k===4)values.push(v);
       if(k===5)extent=v;
     });
-    if(name!=='transportation'&&name!=='water')return;
+    // Hold just the encoded footprints for a close view. No separate download.
+    if(!buildings&&tile.z===14&&name==='building'){
+      blocks=buffer.slice(range.at,range.end);
+      return;
+    }
+    if(!use())return;
     if(!(extent>0&&extent<=65536))invalid();
-    const classKey=keys.indexOf('class'),classes=values.map(v=>{
-      let tier;
-      fields(v,(k,entry)=>{if(k===1)tier=levels[str(entry)]});
-      return tier;
+    const props=values.map(v=>{
+      let value;
+      fields(v,(k,entry)=>{
+        if(k===1)value=str(entry);
+        else if(k===6)value=(entry>>>1)^-(entry&1);
+        else if(k<=7)value=entry;
+      });
+      return value;
     });
     for(const feature of features){
       let type,tags,geometry;
@@ -103,22 +126,87 @@ function vectorPaths(buffer,tile){
         if(k===3)type=v;
         if(k===4)geometry=v;
       });
+      if(!geometry)continue;
       if(name==='water'){
-        if(type===3&&geometry)draw(geometry,water??=new Path2D(),extent);
+        if(type===3)draw(geometry,water??=new Path2D(),extent);
         continue;
       }
-      if(type!==2||!tags||!geometry)continue;
-      while(tags.at<tags.end){
-        const field=integer(tags),value=integer(tags);
-        if(field===classKey){
-          const tier=classes[value];
-          if(Number.isInteger(tier)&&(tier<3||tile.z>=12))draw(geometry,lines[tier]??=new Path2D(),extent);
-          break;
-        }
+      if(type!==(buildings?3:2))continue;
+      let tier,base=0,height=0,flat=false;
+      while(tags&&tags.at<tags.end){
+        const field=keys[integer(tags)],value=props[integer(tags)];
+        if(field==='class')tier=levels[value];
+        if(field==='render_height')height=Number(value);
+        if(field==='render_min_height')base=Number(value);
+        if(field==='hide_3d')flat=value===1||value==='true';
+      }
+      if(buildings){
+        buildings(extent,flat?0:height,base,path=>draw(geometry,path,extent));
+      }else if(Number.isInteger(tier)&&(tier<4||tile.z>=13)){
+        draw(geometry,lines[tier]??=new Path2D(),extent);
       }
     }
+  }
+  const all={at:0,end:bytes.length};
+  if(buildings)layer(all);
+  else fields(all,(key,range)=>{if(key===3)layer(range)});
+  return {lines,water,blocks};
+}
+
+// Oblique relief on a north-up map. Only the roofs move, never pin positions.
+// Render once per tile off the input thread, including courtyards and parts.
+function drawBlocks(buffer,latitude,canvas){
+  const c=canvas.getContext('2d'),size=canvas.width;
+  const metres=40075016.686*Math.cos(latitude*Math.PI/180)/16384;
+  const shapes=[];
+  vectorPaths(buffer,null,(extent,height,base,read)=>{
+    const path=new Path2D(),rings=[];
+    let ring,bottom=-Infinity;
+    read({
+      moveTo(x,y){ring=[];rings.push(ring);path.moveTo(x,y);ring.push([x,y])},
+      lineTo(x,y){if(!ring)throw Error('Bad footprint');path.lineTo(x,y);ring.push([x,y]);bottom=Math.max(bottom,y)},
+      closePath(){path.closePath()}
+    });
+    // Bound the projection so tall towers cannot obscure whole blocks.
+    const lift=m=>Math.min(60,Math.max(0,m||0)*.65)*extent/metres;
+    const top=lift(height),floor=Math.min(top,lift(base));
+    shapes.push({rings,path,bottom,top,floor,scale:size/extent});
   });
-  return {lines,water};
+  shapes.sort((a,b)=>a.bottom-b.bottom||a.top-b.top);
+  for(const {rings,path,top,floor,scale} of shapes){
+    c.setTransform(scale,0,0,scale,0,0);
+    if(top>floor){
+      const light=new Path2D(),dark=new Path2D();
+      for(const ring of rings){
+        let [x,y]=ring[ring.length-1];
+        for(const [u,v] of ring){
+          // Outer rings run clockwise in tile coordinates. Cull back faces.
+          if(u-x+.38*(v-y)<0){
+            const side=v>y?dark:light;
+            side.moveTo(x+.38*floor,y-floor);side.lineTo(u+.38*floor,v-floor);
+            side.lineTo(u+.38*top,v-top);side.lineTo(x+.38*top,y-top);side.closePath();
+          }
+          x=u;y=v;
+        }
+      }
+      c.fillStyle='#304e53';c.fill(dark);c.fillStyle='#668585';c.fill(light);
+    }
+    c.translate(.38*top,-top);
+    c.fillStyle=top?'#c8d3c8':'#97aea2';c.fill(path,'evenodd');
+    c.strokeStyle='#466362';c.lineWidth=.58/scale;c.stroke(path);
+  }
+  return shapes.length;
+}
+
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
+  self.onmessage=({data:{buffer,latitude,size}})=>{
+    try{
+      const canvas=new OffscreenCanvas(size,size);
+      const count=drawBlocks(buffer,latitude,canvas);
+      const image=canvas.transferToImageBitmap();
+      self.postMessage({image,count},[image]);
+    }catch{self.postMessage({})}
+  };
 }
 
 // Mapzen Terrarium encodes height in metres as R*256 + G + B/256 - 32768.

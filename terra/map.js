@@ -114,7 +114,7 @@ class World {
     else this.set(this.lon,this.lat,old*this.home);
   }
   updateZoomLimit(){
-    this.max=this.stream&&this.layers.mapMode==='dynamic'?4096:Math.max(160,this.fit*52);
+    this.max=this.stream&&this.layers.mapMode==='dynamic'?65536:Math.max(160,this.fit*52);
     if(this.s>this.max)this.set(this.lon,this.lat,this.max);
   }
   set(x,y,s){
@@ -131,6 +131,7 @@ class World {
     if(!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=null;this.draw()});
   }
   moveTo(x,y,s,animate=true){
+    this.zoomTarget=null;
     this.motion=(this.motion||0)+1;
     if(!animate||reduced()||!this.s){this.set(x,y,s);return}
     const start=performance.now(),id=this.motion,dx=wrap(x-this.lon),dy=y-this.lat,X=this.lon,Y=this.lat,S=this.s;
@@ -149,17 +150,23 @@ class World {
   unproject(x,y){return [wrap(this.lon+(x-this.w/2)/this.s),clamp(this.lat-(y-this.mid)/this.sy,-85,85)]}
   zoom(factor,x,y,animate=true){
     this.defaultView=false;
-    if(x===undefined){
+    // Rapid taps accumulate against the last destination, not a half-drawn frame.
+    const button=x===undefined;
+    const next=clamp((button&&this.zoomTarget||this.s)*factor,this.fit,this.max);
+    const move=(a,b)=>{
+      this.moveTo(a,b,next,animate);
+      if(button&&animate&&!reduced())this.zoomTarget=next;
+    };
+    if(button){
       const point=this.pin&&this.locate(this.pin);
       if(point&&point[0]>0&&point[0]<this.w&&point[1]>0&&point[1]<this.h&&factor>1){
-        this.moveTo(this.pin[0],this.pin[1],Math.min(this.max,this.s*factor),animate);return;
+        move(...this.pin);return;
       }
       x=this.w/2;y=this.mid;
     }
-    const next=clamp(this.s*factor,this.fit,this.max);
     if(next===this.fit&&factor<1){this.reset(animate,true);return}
     const ratio=1-this.s/next;
-    this.moveTo(this.lon+(x-this.w/2)/this.s*ratio,this.lat-(y-this.mid)/this.sy*ratio,next,animate);
+    move(this.lon+(x-this.w/2)/this.s*ratio,this.lat-(y-this.mid)/this.sy*ratio);
   }
   result(pin,answer,title,animate=true){
     this.pin=pin;this.answer=answer;this.title=title;this.defaultView=false;
@@ -185,7 +192,7 @@ class World {
     c.strokeStyle=this.heat?'#476a76':'rgba(175,234,226,.60)';
     c.lineWidth=(this.heat?.35:resolution>12?.87:.56)/resolution;c.stroke(land);
     c.fillStyle=this.heat?'#061a2c':'#164769';c.fill(water,'evenodd');
-    if(resolution>=24&&layers.terrain&&layers.roads)this.stream?.combined(c,resolution);
+    if(resolution>=24&&layers.roads)this.stream?.combined(c,resolution);
     if(layers.borders&&!this.heat){c.strokeStyle='rgba(12,42,52,.83)';c.lineWidth=(resolution>16?1.1:.81)/resolution;c.stroke(borders)}
   }
   cachedLand(){
@@ -242,9 +249,14 @@ class World {
     for(const ox of copies){
       if(cached){c.imageSmoothingQuality='low';c.drawImage(this.cachedLand(),ox-180*s-.1,y0-90*sy,full+.2,150*sy)}
       else{c.save();c.translate(ox,y0);c.scale(s,sy);this.paintLand(c,detail,s);c.restore()}
+      if(cached&&s>=24&&this.stream?.parts.length){
+        c.save();c.translate(ox,y0);c.scale(s,sy);
+        if(layers.terrain)this.stream.terrain(c,s);
+        if(layers.roads)this.stream.combined(c,s);
+        c.restore();
+      }
       if(!this.heat&&layers.roads&&s>=6){
         c.save();c.translate(ox,y0);c.scale(s,sy);
-        if(cached&&s>=24&&layers.terrain)this.stream?.combined(c,s);
         const fallback=()=>{if(atlas.roads)this.paintRoads(c,s,ox,y0)};
         if(this.stream)this.stream.roads(c,s,fallback);
         else fallback();
@@ -253,7 +265,7 @@ class World {
     }
     c.restore();
     if(this.heat){this.drawHeat();return}
-    if(layers.grid&&s>this.home*1.5&&w>650)this.scaleBar();
+    if(layers.grid&&(w>650?s>this.home*1.5:s>=24))this.scaleBar();
     if(this.answer)this.solution();
     else if(this.pin)this.marker(this.locate(this.pin),'#ffcf48');
   }
@@ -282,11 +294,11 @@ class World {
     const {ctx:c,h,s,lat}=this;
     if(h<420)return;
     const ratio=Math.cos(lat*rad)*111.195/s;
-    const k=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000].filter(v=>v<ratio*96).pop();
+    const k=[.01,.02,.05,.1,.2,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,10000].filter(v=>v<ratio*92).pop();
     if(!k)return;
-    const x=18,y=h-13;
+    const x=18,y=h-(this.w<=650&&h>465?166:11);
     c.save();c.shadowColor='#001222';c.shadowBlur=4;c.fillStyle=c.strokeStyle='#e6f2ff';c.lineWidth=1.4;c.font='12px Mono';
-    c.fillText(k+' km',x,y-6);line(c,x,y,x+k/ratio,y);line(c,x,y,x,y-4);line(c,x+k/ratio,y,x+k/ratio,y-4);c.restore();
+    c.fillText(k<1?Math.round(k*1000)+' m':k+' km',x,y-6);line(c,x,y,x+k/ratio,y);line(c,x,y,x,y-4);line(c,x+k/ratio,y,x+k/ratio,y-4);c.restore();
   }
   marker([x,y],color,small=false){
     const c=this.ctx;c.save();c.translate(x,y);
@@ -339,7 +351,7 @@ class World {
     const startPan=()=>{const [x,y]=[...ptr.values()][0];down={x,y,lon:this.lon,lat:this.lat}};
     el.addEventListener('pointerdown',e=>{
       if(e.button!==0||ptr.size>=2)return;
-      this.motion++;el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));
+      this.motion++;this.zoomTarget=null;el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));
       if(ptr.size===1){startPan();drag=false}
       else{drag=true;let [x,y,dist]=pair();pinch={dist,s:this.s,p:this.unproject(x,y)}}
     });

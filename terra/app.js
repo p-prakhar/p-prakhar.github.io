@@ -25,14 +25,17 @@ const flag=code=>code==='JP'?'<span class="jp" aria-hidden="true"></span>':`<spa
 const action=(name,txt,cls='primary')=>`<button class="${cls}" data-action="${name}">${txt}</button>`;
 const btn=(name,label,ic)=>`<button class="icon" title="${label}" aria-label="${label}" data-action="${name}">${icon(ic)}</button>`;
 const modal=$('modal'),key='terrainstinct.game.v1';
-const labels={borders:'Country borders',grid:'Coordinate grid',terrain:'Terrain relief',roads:'Road network',sound:'Sound effects'};
+const labels={borders:'Country borders',grid:'Coordinate grid',terrain:'Terrain relief',roads:'Road network',buildings:'3D buildings',sound:'Sound effects'};
 function layerOptions(obj){
-  return toggles(['roads','borders','terrain','grid'],obj);
+  const streets=obj.mapMode==='dynamic'&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';
+  return toggles(['roads'],obj)+(streets?`<div class="buildings" ${obj.roads?'':'hidden'}>${toggles(['buildings'],obj)}</div>`:'')+
+    toggles(['borders','terrain','grid'],obj);
 }
 function refreshRoads(){
   if(!db.settings.roads||atlas.roads)return;
   loadRoads().then(()=>world.schedule()).catch(()=>{
     if(!db.settings.roads)return;
+    if(db.settings.mapMode==='dynamic'){toast('Built-in roads unavailable. Online roads are still enabled.');return}
     db.settings.roads=false;
     for(const input of document.querySelectorAll('[data-option="roads"]'))input.checked=false;
     toast('Roads unavailable. Reconnect and try again.');
@@ -42,7 +45,8 @@ function refreshRoads(){
 const toggles=(list,obj)=>list.map(k=>`<label class="switchrow">${labels[k]}<input type="checkbox" role="switch" data-option="${k}" ${obj[k]?'checked':''}></label>`).join('');
 let db=initialState(),places=[],countries,world,heatmap,draft,activeDialog,activated=false,installPrompt,toastTimer,ctx,storageFail=false;
 const session=()=>db[db.mode],current=()=>places[session().ids[session().index]],result=()=>session().results[session().index];
-let stream;
+let stream,hintTimer;
+const inspiration='<p class="inspiration">Unlimited practice inspired by <a href="https://pinstinct.tomjwatson.com/" target="_blank" rel="noopener noreferrer">Pinstinct</a>.</p>';
 function speedText(){
   const {speed,reason,quality}=stream.link();
   const label=reason||(!speed?'Speed unavailable':quality===2?'Fast connection':'Limited bandwidth');
@@ -51,29 +55,43 @@ function speedText(){
 }
 function updateMapInfo(){
   const active=db.settings.mapMode==='dynamic';
-  const roads=active&&stream.tiles.some(t=>t.roads);
-  const terrain=active&&stream.tiles.some(t=>t.terrain);
+  const roads=active&&stream.parts.some(t=>t.roads);
+  const terrain=active&&stream.parts.some(t=>t.terrain);
   $('tileCredits').hidden=!roads&&!terrain;
   $('roadCredits').hidden=!roads;
   $('reliefCredits').hidden=!terrain;
   $('layers').classList.toggle('onlineDetail',roads||terrain);
   $('layers').title='Map layers · '+(active?'Dynamic':'Static')+' · '+stream.status;
+  // Leave fast tile hits silent. Show slower work beside the layer control.
+  const hint=$('mapHint'),waiting=stream.status.endsWith('…');
+  const message=!active?'':stream.link().reason?stream.link().reason+' · built-in map':
+    stream.status.includes('retrying')?stream.status:waiting?stream.status:'';
+  clearTimeout(hintTimer);
+  if(!message)hint.hidden=true;
+  else{
+    const showHint=()=>{if(hint.textContent!==message)hint.textContent=message;hint.hidden=false};
+    if(waiting&&hint.hidden)hintTimer=setTimeout(showHint,350);else showHint();
+  }
+  if(roads&&$('toast').textContent==='Zoom in for more detail')$('toast').hidden=true;
+  for(const el of document.querySelectorAll('[data-action="streets"]'))el.hidden=!!stream.link().reason;
   for(const el of document.querySelectorAll('[data-speed]'))el.textContent=speedText();
   for(const el of document.querySelectorAll('[data-map-status]'))el.textContent=stream.status;
 }
 function chooseMap(){
   const mode=db.settings.mapMode;
-  const option=(id,ic,title,detail)=>`<button class="mapOption" data-action="${id}">
+  const suggested=stream.link().quality===2?'dynamic':'static';
+  const option=(id,ic,title,detail)=>`<button class="mapOption" data-action="${id}" aria-pressed="${mode===id}" data-suggested="${(mode||suggested)===id}">
     <span class="mapMark">${icon(ic)}</span>
     <span><strong>${title}${mode===id?icon('check'):''}</strong><small>${detail}</small></span>
     ${icon('chevron-down')}</button>`;
   show('maps','Choose your map',`<div class="linkReading">${icon('gauge')}<span data-speed>${speedText()}</span></div>
     <div class="mapOptions">
-    ${option('dynamic','route','Dynamic','Stream detailed roads and shaded terrain as you zoom. Adjusts to your connection.')}
-    ${option('static','cloud-off','Static','Use just the built-in map. Play offline after the first download.')}
+    ${option('dynamic','route','Dynamic','Zoom from highways to streets and buildings. Uses mobile data or Wi-Fi.')}
+    ${option('static','cloud-off','Static','Use the built-in map and major roads. Play offline after the first download.')}
     </div>
     <p class="note">Dynamic mode requests visible map areas from OpenFreeMap and AWS. Your speed estimate stays on this device.</p>
-    <p class="choiceFoot">${icon('layers')}Change anytime in Layers or Settings.</p>`);
+    <p class="choiceFoot">${icon('layers')}Change anytime in Layers or Settings.</p>
+    ${inspiration}`);
 }
 function setMapMode(settings,mode){
   if(mode==='dynamic'&&!settings.triedDynamic){
@@ -170,6 +188,7 @@ function dock(){
   }else{
     let left=s.pin?`<div class="pindetail">${btn('undo','Remove pin','undo-2')}<span class="pininfo">${coord(s.pin).replace('  ',innerWidth<490?'\n':'  ')}</span></div>`:`<div id="instruction">${icon('mouse-pointer-click')}<span>${matchMedia('(pointer:coarse)').matches||innerWidth<651?'Tap':'Click'} the map to place a pin</span></div>`;
     d.innerHTML=left+action('guess',icon('map-pin')+'Guess');
+    d.querySelector('[data-action=guess]').disabled=!s.pin;
   }
 }
 function setPin(pos){
@@ -196,11 +215,15 @@ function advance(){
   if(s.index===s.ids.length-1){resultSummary();return}
   s.index++;s.pin=null;showRound();
 }
-function closeLayers(){$('layerPanel').hidden=true;$('layers').setAttribute('aria-expanded','false')}
+function closeLayers(){
+  const panel=$('layerPanel');
+  if(panel.contains(document.activeElement))$('layers').focus({preventScroll:true});
+  panel.hidden=true;$('layers').setAttribute('aria-expanded','false');
+}
 function closeModal(){
   if(activeDialog==='maps')queueMicrotask(checkInvite);
   if(activeDialog==='invite')clearInvite();
-  if(activeDialog==='maps'&&!db.settings.mapMode){db.settings.mapMode='static';save()}
+  if(activeDialog==='maps'&&!db.settings.mapMode){db.settings.mapMode='static';syncUI();save();toast('Static map selected. Change it in Layers.')}
   modal.close();activeDialog='';if(heatmap){heatmap.observe.disconnect();heatmap=null}}
 function show(name,title,html,wide=false){
   if(activeDialog==='invite'&&name!=='invite')clearInvite();
@@ -295,9 +318,9 @@ function updateDraft(){
 }
 function help(){
   const tip=(ic,txt)=>`<div class="hintRow">${icon(ic)}<p>${txt}</p></div>`;
-  show('help','How to play',tip('map-pin','<strong>Find the place at the top.</strong> Tap or click the map to drop a pin. Tap again to adjust it, then choose <strong>Guess</strong>.')+
+  show('help','How to play',inspiration+tip('map-pin','<strong>Find the place at the top.</strong> Tap or click the map to drop a pin. Tap again to adjust it, then choose <strong>Guess</strong>.')+
     tip('landmark','<strong>Photos</strong> gives you five landmarks with the names and countries hidden. Tap a photo to enlarge it. Switch back to Play to resume your other set.')+
-    tip('move','<strong>Drag to pan.</strong> Scroll or use + and − to zoom. Choose <strong>Dynamic</strong> in Layers for online road and terrain detail. Pinch closer to see smaller roads.')+
+    tip('move','<strong>Drag to pan.</strong> Scroll or use + and − to zoom. In <strong>Layers</strong>, choose Dynamic for streets and terrain. Zoom in to see buildings where mapped. Heights are estimates.')+
     tip('compass','<strong>After a guess, tap the clue</strong> to explore the area. Distances to nearby cities are measured in a straight line.')+
     tip('calendar-days','<strong>Daily</strong> gives everyone the same five places. Finish a set each day to build a streak. A new set arrives at midnight UTC.')+
     tip('share-2','<strong>Challenge a friend.</strong> Use Share before or after a set. A result link lets friends play the same places, then compare scores. Your last 12 sets are remembered here for replies.')+
@@ -305,7 +328,7 @@ function help(){
     tip('infinity','<strong>Play as many sets as you like.</strong> Each has five places. Open Review for misses over 250 km, or change categories in Settings.')+
     `<details><summary>Keyboard controls</summary><p>Use the arrow keys to place or move a pin. Hold Shift for larger steps. + and − zoom, 0 resets the view, Enter confirms or advances, and Escape clears your pin.</p></details>
     <details><summary>Install on your phone</summary><p>In Chrome, open the browser menu and choose Install app or Add to Home screen. In Safari, use Share, then Add to Home Screen. Open it online once to cache the map.</p>${installPrompt?action('install','Install TerraInstinct','link'):''}</details>
-    <details><summary>Map, photo & data credits</summary><p class="note">Natural Earth geography, populated places and <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/">generalized roads</a>, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. Dynamic roads via <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://openmaptiles.org/">© OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <button class="sourceLink" data-action="terrainCredits">Terrain credits</button>. Map features are approximate. Landmark photographs from Wikimedia Commons. See <a href="licenses/photos.html" target="_blank" rel="noopener">all photographers and licenses</a>.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>. QR code generator by <a href="qr/qrcode-LICENSE.txt">Kazuhiko Arase</a>.</p></details>
+    <details><summary>Map, photo & data credits</summary><p class="note">Natural Earth geography, populated places and <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/">generalized roads</a>, QGIS world map boundaries and <a href="licenses/basemap.txt">Basemap shaded relief</a>. Dynamic roads and building footprints via <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://openmaptiles.org/">© OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. <button class="sourceLink" data-action="terrainCredits">Terrain credits</button>. Map features are approximate. Landmark photographs from Wikimedia Commons. See <a href="licenses/photos.html" target="_blank" rel="noopener">all photographers and licenses</a>.</p><p class="note">Icons by <a href="licenses/lucide.txt">Lucide</a>. Type by <a href="licenses/dm-sans.txt">DM Sans</a>, <a href="licenses/space-grotesk.txt">Space Grotesk</a>, <a href="licenses/dm-mono.txt">DM Mono</a> and <a href="licenses/flags.txt">Noto Emoji</a>. QR code generator by <a href="qr/qrcode-LICENSE.txt">Kazuhiko Arase</a>.</p></details>
     <div class="credits"><span>Made by <a href="https://p-prakhar.github.io/">Prakhar Pandey</a></span><a href="https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra" target="_blank" rel="noopener noreferrer">Source on GitHub</a></div>
     ${action('close','Got it','primary wfull')}`);
 }
@@ -350,6 +373,13 @@ const actions={
   audio:()=>{db.settings.sound=!db.settings.sound;syncUI();save();tone([440,660])},
   guess,next:advance,
   undo:()=>{if(result())return;session().pin=world.pin=null;world.schedule();dock();save()},
+  streets:()=>{
+    closeLayers();
+    const point=world.answer||world.pin||[world.lon,world.lat];
+    world.defaultView=false;
+    world.moveTo(...point,Math.max(world.s,40000));
+    $('world').focus({preventScroll:true});
+  },
   layers:()=>{
     $('toast').hidden=true;
     const panel=$('layerPanel');
@@ -359,7 +389,8 @@ const actions={
       const mode=db.settings.mapMode==='dynamic'?'Dynamic':'Static';
       panel.innerHTML=`<button class="changeMap" data-action="chooseMap">
         <strong>${mode} map</strong>${icon('chevron-down')}
-        <span data-speed></span><span data-map-status></span></button>`+layerOptions(db.settings);
+        <span data-speed></span><span data-map-status></span></button>`+layerOptions(db.settings)+
+        (mode==='Dynamic'?`<button class="streets" data-action="streets">${icon('route')}Zoom to ${result()?'answer':world.pin?'pin':'center'} · streets</button>`:'');
       updateMapInfo();
     }
   },
@@ -396,19 +427,27 @@ document.addEventListener('click',e=>{
   }
   if(b.dataset.action==='next'||b.dataset.action==='guess')$('world').focus({preventScroll:true});
   actions[b.dataset.action]?.();
+  if(b.id==='layers'&&!e.detail&&!$('layerPanel').hidden)$('layerPanel').querySelector('button').focus();
 });
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
 document.addEventListener('pointerdown',e=>{
-  if(!e.target.closest('#layerPanel,#layers'))closeLayers();
-});
+  if($('layerPanel').hidden||e.target.closest('#layerPanel,#layers'))return;
+  closeLayers();
+  if(e.target===$('world'))e.stopPropagation();
+},true);
 document.addEventListener('change',e=>{
   const field=e.target.dataset.option;if(!field)return;
+  if(field==='roads'){
+    const sub=e.target.closest('#layerPanel,#layerSettings')?.querySelector('.buildings');
+    if(sub)sub.hidden=!e.target.checked;
+  }
   if(modal.open)draft[field]=e.target.checked;
   else{db.settings[field]=e.target.checked;syncUI();save()}
 });
 document.addEventListener('keydown',e=>{
   if(!activated||modal.open||e.altKey||e.ctrlKey||e.metaKey)return;
-  if(e.target.closest('input,button')&&[' ','Enter'].includes(e.key))return;
+  if(e.target.closest('input,button,a')&&[' ','Enter'].includes(e.key))return;
+  if(e.key!=='Escape'&&e.target.closest('#layerPanel'))return;
   let f;
   if(e.key==='Enter'&&!e.repeat)f=result()?advance:guess;
   if(e.key==='Escape')f=$('layerPanel').hidden?actions.undo:closeLayers;
