@@ -319,7 +319,8 @@ class MapStream {
       c.restore();
     }
     const weights=[1.9,1.36,.86,.58,.46],colors=['#ffbf50','#ffe299','#fff2c9','#fff8e6da','#e3ebd7b0'];
-    const scale=clamp(s*t.span/300,.76,1.25)*Math.max(1,zoom);
+    // Keep the same route the same width when a different tile level wins.
+    const scale=(.64+.36*clamp(Math.log2(s/24)/4,0,1))*Math.max(1,zoom);
     for(let i=data.lines.length-1;i>=0;i--){
       const path=data.lines[i];
       if(!path)continue;
@@ -334,16 +335,27 @@ class MapStream {
   roads(c,s,fallback){
     const visible=this.parts.filter(t=>t.roads);
     if(!visible.length){fallback();return}
-    c.save();c.beginPath();c.rect(-180,-90,360,180);
-    for(const {area:t} of visible)c.rect(t.west,-t.north,t.span,t.north-t.south);
-    c.clip('evenodd');fallback();c.restore();
+    // Regional tiles often contain only motorways, or just water. Add them
+    // to the atlas. Fade the generalised paths out as their 1/180 degree
+    // coordinates become visible on screen. Keep full coverage in gaps.
+    const opacity=clamp((360-s)/240,0,1);
+    if(opacity===1)fallback();
+    else{
+      c.beginPath();
+      for(const {area:t} of visible)c.rect(t.west,-t.north,t.span,t.north-t.south);
+      if(opacity>0){
+        c.save();c.clip();c.globalAlpha=opacity;fallback();c.restore();
+      }
+      c.rect(-180,-90,360,180);
+      c.save();c.clip('evenodd');fallback();c.restore();
+    }
     c.lineJoin='round';c.lineCap='round';
     for(const {area,roads} of visible){
       c.save();this.clip(c,area);
       const f=this.fade(roads),parent=f<1&&this.parent(roads.tile,'roads');
       if(parent){
         c.globalAlpha=1-f;this.streets(c,s,parent);c.globalAlpha=f;
-      }
+      }else if(opacity===1)c.globalAlpha=f;
       this.streets(c,s,roads);
       c.restore();
     }
