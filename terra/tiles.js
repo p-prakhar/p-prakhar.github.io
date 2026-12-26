@@ -184,7 +184,6 @@ function drawBlocks(buffer,latitude,canvas){
       }
     });
   });
-  console.log('worker parsed',shapes.length);
   shapes.sort((a,b)=>a.bottom-b.bottom||a.top-b.top);
   for(const {rings,top,floor,scale} of shapes){
     const path=new Path2D();
@@ -218,16 +217,13 @@ function drawBlocks(buffer,latitude,canvas){
 }
 
 if(typeof document==='undefined'&&typeof self!=='undefined'){
-  console.log('worker boot');
   self.onmessage=({data:{buffer,latitude,size}})=>{
     try{
-      console.log('worker received',buffer.byteLength,size);
       const canvas=new OffscreenCanvas(size,size);
       const count=drawBlocks(buffer,latitude,canvas);
-      console.log('worker drawn',count);
       const image=canvas.transferToImageBitmap();
       self.postMessage({image,count},[image]);
-    }catch(err){console.log('worker error',err.stack);self.postMessage({})}
+    }catch{self.postMessage({})}
   };
 }
 

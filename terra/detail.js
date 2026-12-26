@@ -94,6 +94,11 @@ class MapStream {
       !terrain&&!roads?'Turn on roads or terrain':view.s<24?'Zoom in for more detail':'';
     if(idle||document.hidden){
       if(this.key||this.tiles.length)this.stop();
+      if(mapMode!=='dynamic'&&this.cache.size){
+        this.cache.clear();
+        for(const {image} of this.images.values())image?.close();
+        this.images.clear();
+      }
       this.setStatus(idle);
       return;
     }
@@ -186,6 +191,7 @@ class MapStream {
       clearTimeout(this.workerTimer);
       this.noWorker=true;this.drawing=false;
       this.worker?.terminate();this.worker=null;
+      this.report();this.onStatus();
     };
     try{
       this.worker??=new Worker('tiles.js');
@@ -205,7 +211,7 @@ class MapStream {
           if(image){pixels-=image.width**2;image.close()}
           this.images.delete(id);
         }
-        this.view.schedule();this.build();
+        this.view.schedule();this.build();this.report();
       };
       this.worker.postMessage({buffer:t.roads.blocks,latitude:(t.north+t.south)/2,size});
     }catch{fail()}
@@ -220,7 +226,8 @@ class MapStream {
       (this.blocked[k]>Date.now()||this.failed.has(k+':'+t.id))));
     const note=this.quality===2?'High detail':'Balanced detail';
     this.setStatus(this.queue.length||this.running.size?(ready?'Refining map…':'Loading details…'):
-      failed?(ready?'Partial detail · retrying':'Built-in map · retrying'):note);
+      failed?(ready?'Partial detail · retrying':'Built-in map · retrying'):
+      this.drawing&&this.view.layers.buildings&&this.view.layers.roads&&this.view.s>=16000?'Drawing buildings…':note);
   }
   pump(){
     while(this.running.size<(this.quality===2?4:2)&&this.queue.length){

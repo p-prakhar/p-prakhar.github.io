@@ -5,9 +5,6 @@ module.exports=async (browser,url)=>{
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
   const page=await context.newPage();
   const errors=[];
-  page.on('console',m=>console.log('Browser',m.text().slice(0,200)));
-  page.on('worker',w=>console.log('Started',w.url()));
-  page.on('pageerror',e=>console.log('MapError',e.message));
   page.on("pageerror",err=>errors.push(err.message));
   page.on("requestfailed",req=>console.log(req.url(),req.failure()?.errorText));
   const shot=name=>page.screenshot({path:"proofs/online-"+name+".png"});
@@ -30,7 +27,6 @@ module.exports=async (browser,url)=>{
       },[lon,lat,zoom]);
       await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length>0&&!stream.queue.length&&!stream.running.size,
         null,{timeout:30000});
-      console.log('Loaded',name,await page.evaluate(()=>[stream.status,stream.drawing,stream.images.size,stream.tiles.map(x=>x.roads?.blocks?.byteLength)]));
       await page.waitForFunction(()=>!stream.drawing);
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const details=await page.evaluate(()=>({
@@ -46,6 +42,10 @@ module.exports=async (browser,url)=>{
       await shot(name);
       console.log("Real map",name,JSON.stringify(details));
 
+      assert.ok(details.terrain>0&&details.coverage>0);
+      if(name==="blocks"||name==="bengaluru"){
+        assert.ok(details.paths>0&&details.buildings>0&&!details.workerBlocked);
+      }
       if(name==="blocks"){
         await page.locator('#layers').tap();
         await shot('close-controls');
@@ -57,26 +57,30 @@ module.exports=async (browser,url)=>{
         await page.locator('#layers').tap();
       }
       if(name==="kyoto"){
-
+        assert.ok(details.roads>0);
         await page.locator('#layers').tap();
         await shot("layers");
         await page.locator('#layers').tap();
+        // Hold external requests until the intermediate frame has been captured.
         await page.evaluate(()=>{
           const send=window.fetch;
+          const frozen=new Promise(resolve=>window.releaseTiles=resolve);
           window.fetch=async (...args)=>{
-            if(String(args[0]).startsWith('https://'))await new Promise(r=>setTimeout(r,650));
+            if(String(args[0]).startsWith('https://'))await frozen;
             return send(...args);
           };
-          window.unpause=()=>{window.fetch=send};
+          window.unpause=()=>{window.fetch=send;window.releaseTiles()};
         });
         await page.evaluate(()=>world.moveTo(135.75,35,840,false));
         await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length&&stream.queue.length+stream.running.size>0);
-        console.log('Roads at a level change',await page.evaluate(()=>({
+        const transition=await page.evaluate(()=>({
           active:stream.parts.filter(t=>t.roads).length,need:stream.tiles.length,
-          exact:stream.tiles.filter(t=>t.roads).length,zoom:stream.tiles[0].z})));
+          exact:stream.tiles.filter(t=>t.roads).length,zoom:stream.tiles[0].z}));
+        console.log('Roads at a level change',transition);
+        assert.ok(transition.active===transition.need&&transition.exact===0);
         await shot('refining');
-        await page.waitForFunction(()=>!stream.running.size&&!stream.queue.length);
         await page.evaluate(()=>window.unpause());
+        await page.waitForFunction(()=>!stream.running.size&&!stream.queue.length);
       }
     }
     assert.deepEqual(errors,[]);

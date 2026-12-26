@@ -27,7 +27,7 @@ const btn=(name,label,ic)=>`<button class="icon" title="${label}" aria-label="${
 const modal=$('modal'),key='terrainstinct.game.v1';
 const labels={borders:'Country borders',grid:'Coordinate grid',terrain:'Terrain relief',roads:'Road network',buildings:'3D buildings',sound:'Sound effects'};
 function layerOptions(obj){
-  const streets=obj.mapMode==='dynamic'&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';
+  const streets=obj.mapMode==='dynamic'&&!stream?.noWorker&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';
   return toggles(['roads'],obj)+(streets?`<div class="buildings" ${obj.roads?'':'hidden'}>${toggles(['buildings'],obj)}</div>`:'')+
     toggles(['borders','terrain','grid'],obj);
 }
@@ -74,6 +74,7 @@ function updateMapInfo(){
   }
   if(roads&&$('toast').textContent==='Zoom in for more detail')$('toast').hidden=true;
   for(const el of document.querySelectorAll('[data-action="streets"]'))el.hidden=!db.settings.roads||!!stream.link().reason;
+  if(stream.noWorker)for(const el of document.querySelectorAll('.buildings'))el.hidden=true;
   for(const el of document.querySelectorAll('[data-speed]'))el.textContent=speedText();
   for(const el of document.querySelectorAll('[data-map-status]'))el.textContent=stream.status;
 }
@@ -439,7 +440,7 @@ document.addEventListener('change',e=>{
   const field=e.target.dataset.option;if(!field)return;
   if(field==='roads'){
     const sub=e.target.closest('#layerPanel,#layerSettings')?.querySelector('.buildings');
-    if(sub)sub.hidden=!e.target.checked;
+    if(sub)sub.hidden=!e.target.checked||!!stream.noWorker;
   }
   if(modal.open)draft[field]=e.target.checked;
   else{db.settings[field]=e.target.checked;syncUI();updateMapInfo();save()}
