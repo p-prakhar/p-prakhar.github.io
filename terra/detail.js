@@ -338,6 +338,8 @@ class MapStream {
     // A valid regional tile may have only a few highways, or no roads.
     // Keep the atlas underneath those tiles longer. Where the network is
     // dense, retire the coarser geometry early to avoid double highways.
+    // Length is measured in tile widths. The two fade ranges are disjoint,
+    // so all partially faded rectangles share the same opacity each frame.
     const sparse=({roads})=>roads.tile.z<=9&&roads.data.roadLength<8;
     const denseFade=clamp((110-s)/70,0,1);
     const sparseFade=clamp((360-s)/120,0,1);

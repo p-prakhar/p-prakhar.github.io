@@ -3,6 +3,9 @@
 const assert=require('node:assert/strict');
 const road=Buffer.from("GjZ4AgoOdHJhbnNwb3J0YXRpb24SEBICAAAYAiIICQAACoBAgEAaBWNsYXNzIgkKB3ByaW1hcnk=","base64");
 
+// Ten parallel primary roads, each crossing the full tile.
+const dense=Buffer.from("Gn54AgoOdHJhbnNwb3J0YXRpb24SWBICAAAYAiJQCQCABAqAQAAJAIAGCv8/AAkAgAYKgEAACQCABgr/PwAJAIAGCoBAAAkAgAYK/z8ACQCABgqAQAAJAIAGCv8/AAkAgAYKgEAACQCABgr/PwAaBWNsYXNzIgkKB3ByaW1hcnk=","base64");
+
 // A track plus two buildings grouped in one feature, one with a courtyard.
 // The shared render_min_height and render_height are 3 m and 38 m.
 const block=Buffer.from('GjR4AgoOdHJhbnNwb3J0YXRpb24SEBICAAAYAiIICQAACoBAgEAaBWNsYXNzIgcKBXRyYWNrGnF4AgoIYnVpbGRpbmcSORIEAAABARgDIi8JgBCAEBqAIAAAgCD/HwAPCYAI/xcaAIAQgBAAAP8PDwmAEAAagAQAAIAE/wMADxoNcmVuZGVyX2hlaWdodBoRcmVuZGVyX21pbl9oZWlnaHQiAigmIgIoAw==','base64');
@@ -22,7 +25,7 @@ module.exports=async (browser,url)=>{
     world.defaultView=false;
     world.moveTo(a,b,k,false);
   },[lon,lat,s]);
-  let png,fail=false,hold,release;
+  let png,fail=false,hold,release,regionalRoads;
   try{
     await page.addInitScript(()=>{
       if(sessionStorage.getItem('noNetworkInfo')){
@@ -39,9 +42,7 @@ module.exports=async (browser,url)=>{
       const terrain=target.hostname==='s3.amazonaws.com';
       requests.push(target);
       if(hold)await hold;
-      // Empty protobufs are valid tiles with no road layer.
-      const zoom=Number(target.pathname.split('/')[3]);
-      const streets=zoom===14?block:zoom===6||zoom===8?Buffer.alloc(0):road;
+      const streets=regionalRoads??(target.pathname.includes('/latest/14/')?block:road);
       await route.fulfill({body:terrain?png:streets,status:fail?503:200,
         headers:{'Access-Control-Allow-Origin':'*'},contentType:terrain?'image/png':'application/vnd.mapbox-vector-tile'});
     });
@@ -208,22 +209,32 @@ module.exports=async (browser,url)=>{
     // A successful tile response used to erase all atlas roads underneath it.
     // Reproduce the handoff over Lake Chad with sparse and empty tiles.
     await page.evaluate(()=>{db.settings.terrain=false;syncUI()});
-    for(const s of [28,45,80,240]){
+    const empty=Buffer.alloc(0); // A valid tile with no road layer.
+    for(const [s,fixture] of [[28,road],[45,empty],[80,road],[240,empty]]){
+      regionalRoads=fixture;
       await move(16.5,15.5,s);
       await ready();
-      assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.roads)));
+      assert.ok(await page.evaluate(hasRoad=>stream.tiles.every(t=>t.roads&&
+        Math.abs(t.roads.roadLength-(hasRoad?Math.SQRT2:0))<.001),fixture===road));
       const {built,current,retained}=await page.evaluate(roadCoverage);
-      assert.ok(built>500&&retained>(s===240?.65:.98), 'Lost regional routes at '+s+': '+retained);
+      assert.ok(built>500&&retained>.98, 'Lost regional routes at '+s+': '+retained);
       if(s===28)assert.ok(current>built,'No online roads added');
     }
-    console.log('TerraInstinct regional roads survive sparse and empty tile replies');
+    // At the same zoom, a dense replacement should not draw duplicate routes.
+    regionalRoads=dense;
+    await move(8,49,240);
+    await ready();
+    assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.roads?.roadLength===10)));
+    const detail=await page.evaluate(roadCoverage);
+    assert.ok(detail.built>500&&detail.current>500&&detail.retained<.2);
+    console.log('TerraInstinct sparse, empty and dense regional tile checks passed');
     assert.deepEqual(errors,[]);
     console.log('TerraInstinct full detail on low estimates, adaptive requests, Save-Data, offline switch, provider outage and static recovery passed');
   }finally{release?.();await context.close()}
 };
 
-// Compare the actual road strokes, not just the presence of a tile response.
-// A regional tile may contain nothing but water and one highway.
+// Compare the rendered layers at the same camera, counting pixels above
+// 25% opacity to ignore faint antialiasing around the road edges.
 function roadCoverage(){
   const {w,h,lon,lat,s,sy,mid}=world,x=w/2-lon*s,y=mid+lat*sy;
   const draw=online=>{
@@ -244,3 +255,4 @@ function roadCoverage(){
   }
   return {built,current,retained:overlap/built};
 }
+module.exports.roadCoverage=roadCoverage;
