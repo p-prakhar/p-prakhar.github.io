@@ -1,7 +1,7 @@
 'use strict';
 const DAY=86400000;
 const KINDS=['City','Landmark','Mountain','Natural feature'],CATEGORIES=['Cities','Landmarks','Mountains','Nature'],LEVELS=['Easy','Medium','Hard'];
-const baseOptions={difficulty:2,photoDifficulty:2,category:-1,borders:true,terrain:true,roads:false,grid:true,sound:true};
+const baseOptions={difficulty:2,photoDifficulty:2,category:-1,borders:true,terrain:true,roads:false,buildings:true,grid:true,sound:true};
 function initialState(){return {settings:{...baseOptions},review:{},history:[],total:0,best:0,regular:null,photos:null,study:null,mode:'regular',recent:[]}}
 function scoreFor(km){
   return km<=25?5000:Math.min(4999,Math.round(5000*Math.exp(-(km-25)/1600)));
