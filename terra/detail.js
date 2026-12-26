@@ -319,7 +319,8 @@ class MapStream {
       c.restore();
     }
     const weights=[1.9,1.36,.86,.58,.46],colors=['#ffbf50','#ffe299','#fff2c9','#fff8e6da','#e3ebd7b0'];
-    const scale=clamp(s*t.span/300,.76,1.25)*Math.max(1,zoom);
+    // Keep the same route the same width when a different tile level wins.
+    const scale=(.64+.36*clamp(Math.log2(s/24)/4,0,1))*Math.max(1,zoom);
     for(let i=data.lines.length-1;i>=0;i--){
       const path=data.lines[i];
       if(!path)continue;
@@ -334,16 +335,37 @@ class MapStream {
   roads(c,s,fallback){
     const visible=this.parts.filter(t=>t.roads);
     if(!visible.length){fallback();return}
-    c.save();c.beginPath();c.rect(-180,-90,360,180);
-    for(const {area:t} of visible)c.rect(t.west,-t.north,t.span,t.north-t.south);
-    c.clip('evenodd');fallback();c.restore();
+    // A valid regional tile may have only a few highways, or no roads.
+    // Keep the atlas underneath those tiles longer. Where the network is
+    // dense, retire the coarser geometry early to avoid double highways.
+    // Length is measured in tile widths. The two fade ranges are disjoint,
+    // so all partially faded rectangles share the same opacity each frame.
+    const sparse=({roads})=>roads.tile.z<=9&&roads.data.roadLength<8;
+    const denseFade=clamp((110-s)/70,0,1);
+    const sparseFade=clamp((360-s)/120,0,1);
+    const opacity=t=>sparse(t)?sparseFade:denseFade;
+    const covered=visible.filter(t=>opacity(t)<1);
+    if(!covered.length)fallback();
+    else{
+      // Clip once per opacity, never redraw the entire atlas per tile.
+      const draw=(parts,alpha,outside)=>{
+        c.save();c.beginPath();
+        if(outside)c.rect(-180,-90,360,180);
+        for(const {area:t} of parts)c.rect(t.west,-t.north,t.span,t.north-t.south);
+        c.clip('evenodd');c.globalAlpha=alpha;fallback();c.restore();
+      };
+      draw(covered,1,true);
+      const fading=covered.filter(t=>opacity(t)>0);
+      if(fading.length)draw(fading,opacity(fading[0]),false);
+    }
     c.lineJoin='round';c.lineCap='round';
-    for(const {area,roads} of visible){
+    for(const part of visible){
+      const {area,roads}=part;
       c.save();this.clip(c,area);
       const f=this.fade(roads),parent=f<1&&this.parent(roads.tile,'roads');
       if(parent){
         c.globalAlpha=1-f;this.streets(c,s,parent);c.globalAlpha=f;
-      }
+      }else if(opacity(part)===1)c.globalAlpha=f;
       this.streets(c,s,roads);
       c.restore();
     }

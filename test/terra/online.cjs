@@ -80,6 +80,17 @@ module.exports=async (browser,url)=>{
         await page.waitForFunction(()=>!stream.running.size&&!stream.queue.length);
       }
     }
+    // Match the phone view where whole routes vanished after loading.
+    await page.evaluate(()=>{db.settings.terrain=false;syncUI()});
+    for(const s of [28,45,80,240]){
+      await page.evaluate(s=>world.moveTo(16.5,15.5,s,false),s);
+      await page.waitForFunction(()=>!world.moving&&stream.tiles.length&&!stream.queue.length&&!stream.running.size);
+      const {built,current,retained}=await page.evaluate(require('./adaptive.cjs').roadCoverage);
+      const loaded=await page.evaluate(()=>stream.tiles.filter(t=>!!t.roads).length);
+      console.log('Lake Chad',s,{built,current,retained,loaded});
+      await shot('chad-'+s);
+      assert.ok(loaded>0&&built>500&&retained>.95);
+    }
     assert.deepEqual(errors,[]);
   }finally{await context.close()}
 };

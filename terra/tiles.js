@@ -73,9 +73,12 @@ function vectorPaths(buffer,tile,buildings){
   };
   const levels={motorway:0,trunk:0,primary:1,secondary:1,tertiary:2,minor:2,busway:2,bus_guideway:2,service:3,track:4,path:4};
   const lines=[null,null,null,null,null];
-  let water,blocks;
+  let water,blocks,roadLength=0;
   function draw(range,p,extent){
     const r={...range};
+    // Measure regional linework in tile widths, independently of how many
+    // vertices each route uses. Water, buildings and street tiles skip it.
+    const measure=!buildings&&p!==water&&tile.z<=9;
     const delta=()=>{const u=integer(r);return (u>>>1)^-(u&1)};
     let a=0,b=0;
     while(r.at<r.end){
@@ -83,7 +86,9 @@ function vectorPaths(buffer,tile,buildings){
       if(op===7&&count===1){p.closePath();continue}
       if((op!==1&&op!==2)||!count||count>(r.end-r.at)/2)invalid();
       for(let i=0;i<count;i++){
-        a+=delta();b+=delta();
+        const dx=delta(),dy=delta();
+        if(measure&&op===2)roadLength+=Math.sqrt(dx*dx+dy*dy)/extent;
+        a+=dx;b+=dy;
         // Tile-local paths keep sub-metre positions even on float32 canvases.
         const x=buildings?a:a*tile.span/extent;
         const y=buildings?b:tile.north-tileLatitude((tile.y+b/extent)/tile.n);
@@ -150,7 +155,7 @@ function vectorPaths(buffer,tile,buildings){
   const all={at:0,end:bytes.length};
   if(buildings)layer(all);
   else fields(all,(key,range)=>{if(key===3)layer(range)});
-  return {lines,water,blocks};
+  return {lines,water,blocks,roadLength};
 }
 
 // Oblique relief on a north-up map. Only the roofs move, never pin positions.
