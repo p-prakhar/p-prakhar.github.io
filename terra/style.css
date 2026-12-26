@@ -594,3 +594,4 @@ nav{gap:clamp(9px,1.65vw,32px)}
 @media(max-height:500px){
   #mapHint{bottom:calc(150px + env(safe-area-inset-bottom))}
 }
+.mapPick{font:700 .73rem DM,sans-serif;letter-spacing:0;color:var(--mint)}

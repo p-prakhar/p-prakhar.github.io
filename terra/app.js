@@ -82,12 +82,12 @@ function chooseMap(){
   const suggested=stream.link().quality===2?'dynamic':'static';
   const option=(id,ic,title,detail)=>`<button class="mapOption" data-action="${id}" aria-pressed="${mode===id}" data-suggested="${(mode||suggested)===id}">
     <span class="mapMark">${icon(ic)}</span>
-    <span><strong>${title}${mode===id?icon('check'):''}</strong><small>${detail}</small></span>
+    <span><strong>${title}${mode===id?icon('check'):!mode&&suggested===id?'<span class="mapPick">Suggested</span>':''}</strong><small>${detail}</small></span>
     ${icon('chevron-down')}</button>`;
   show('maps','Choose your map',`<div class="linkReading">${icon('gauge')}<span data-speed>${speedText()}</span></div>
     <div class="mapOptions">
     ${option('dynamic','route','Dynamic','Zoom from highways to streets and buildings. Uses mobile data or Wi-Fi.')}
-    ${option('static','cloud-off','Static','Use the built-in map and major roads. Play offline after the first download.')}
+    ${option('static','cloud-off','Static','Built-in map with optional main roads. Play offline after the first download.')}
     </div>
     <p class="note">Dynamic mode requests visible map areas from OpenFreeMap and AWS. Your speed estimate stays on this device.</p>
     <p class="choiceFoot">${icon('layers')}Change anytime in Layers or Settings.</p>

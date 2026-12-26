@@ -219,7 +219,13 @@ class MapStream {
   }
   pump(){
     while(this.running.size<(this.quality===2?4:2)&&this.queue.length){
-      const task=this.queue.shift();
+      // After one failure, let a pending request confirm recovery before
+      // opening more connections to that provider.
+      const slot=this.queue.findIndex(({layer})=>
+        ![...this.failed.keys()].some(k=>k.startsWith(layer+':'))||
+        ![...this.running.values()].some(t=>t.layer===layer));
+      if(slot<0)return;
+      const [task]=this.queue.splice(slot,1);
       task.controller=new AbortController();
       this.running.set(task.id,task);
       this.load(task);
