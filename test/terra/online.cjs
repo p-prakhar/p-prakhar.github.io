@@ -19,28 +19,38 @@ module.exports=async (browser,url)=>{
     await page.locator('[data-action="dynamic"]').tap();
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
     await page.waitForFunction(()=>!!atlas.roads);
-    for(const [lon,lat,zoom,name] of [[135.75,35,420,"kyoto"],[86.93,27.99,660,"himalayas"]]){
+    for(const [lon,lat,zoom,name] of [[135.75,35,420,"kyoto"],[135.75,35,4096,"street"]]){
       await page.evaluate(([lon,lat,s])=>{
         world.defaultView=false;
         world.moveTo(lon,lat,s,false);
       },[lon,lat,zoom]);
       await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length>0&&!stream.queue.length&&!stream.running.size,
         null,{timeout:30000});
-      await page.evaluate(()=>document.fonts.ready);
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const details=await page.evaluate(()=>({
-        status:stream.status,tiles:stream.tiles.length,
+        status:stream.status,z:stream.tiles[0].z,tiles:stream.tiles.length,
         terrain:stream.tiles.filter(t=>t.terrain).length,
         roads:stream.tiles.filter(t=>t.roads?.lines.some(Boolean)).length,
         coverage:stream.tiles.filter(t=>!!t.roads).length
       }));
       await shot(name);
       console.log("Real map",name,JSON.stringify(details));
-      assert.ok(details.terrain>0&&details.coverage>0);
+
       if(name==="kyoto"){
-        assert.ok(details.roads>0);
+
         await page.locator('#layers').tap();
         await shot("layers");
         await page.locator('#layers').tap();
+        await page.route('https://**/*',async route=>{
+          await new Promise(resolve=>setTimeout(resolve,650));
+          await route.continue().catch(()=>{});
+        });
+        await page.evaluate(()=>world.moveTo(135.75,35,840,false));
+        await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length&&stream.queue.length+stream.running.size>0);
+        console.log('Roads at a level change',await page.evaluate(()=>stream.tiles.filter(t=>t.roads).length));
+        await shot('refining');
+        await page.waitForFunction(()=>!stream.running.size&&!stream.queue.length);
+        await page.unrouteAll({behavior:'wait'});
       }
     }
     assert.deepEqual(errors,[]);

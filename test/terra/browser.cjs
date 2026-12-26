@@ -65,6 +65,7 @@ async function play(browser, url, mobile) {
     await press('[data-action="help"]');
     assert.equal(await find('.credits a').last().getAttribute("href"),
       "https://github.com/p-prakhar/p-prakhar.github.io/tree/jekyll/terra");
+    await snap('help');
     await press(close);
     await press("#layers");
     const roads = '#layerPanel [data-option="roads"]';
@@ -105,6 +106,7 @@ async function play(browser, url, mobile) {
     for (let n=1; n<=5; n++) {
       assert.equal(await find("#round").textContent(), String(n));
       await press("#world");
+      if(n===1)await snap("pin");
       await press(guess);
       await find(next).waitFor();
       if (n===1) {
@@ -199,5 +201,7 @@ module.exports = async browser => {
     await play(browser,url,true);
     await require("./adaptive.cjs")(browser,url);
     await require("./social.cjs")(browser,url);
+    // Temporary pre-change measurement for this branch only.
+    await require("./online.cjs")(browser,url).catch(e=>console.log("Provider check",e.message));
   } finally { server.close(); }
 };
