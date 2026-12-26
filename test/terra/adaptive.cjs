@@ -25,7 +25,14 @@ module.exports=async (browser,url)=>{
   let png,fail=false,hold,release;
   try{
     await page.addInitScript(()=>{
-      Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),{downlink:8.6,saveData:false,effectiveType:'4g'})});
+      if(sessionStorage.getItem('noNetworkInfo')){
+        Object.defineProperty(navigator,'connection',{value:undefined});
+        return;
+      }
+      // A pessimistic browser hint used to disable Dynamic even on fast tiles.
+      Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),{
+        downlink:.35,saveData:false,effectiveType:'2g',rtt:850
+      })});
     });
     await page.route('https://**/*',async route=>{
       const target=new URL(route.request().url());
@@ -38,17 +45,18 @@ module.exports=async (browser,url)=>{
     });
     await page.goto(url);
     await page.locator('[data-action="dynamic"]').waitFor();
-    const policies=await page.evaluate(()=>[
-      mapConnection(undefined,true).quality, mapConnection(undefined,true,6).quality,
-      mapConnection({downlink:10,saveData:true},true).quality,
-      mapConnection({downlink:8},false).quality,
-      mapConnection({downlink:8,rtt:800},true).quality
-    ]);
-    assert.deepEqual(policies,[1,2,0,0,1]);
-    const wrapped=await page.evaluate(()=>visibleTiles({w:390,h:844,lon:179.97,lat:36,s:420,sy:504,mid:420},2)
+    const suggested=()=>page.locator('.mapOption[data-suggested=true]').getAttribute('data-action');
+    assert.equal(await suggested(),'dynamic');
+    assert.doesNotMatch(await page.locator('#inside').innerText(),/Mbps|slow connection|limited bandwidth/i);
+    await network({saveData:true});
+    assert.equal(await suggested(),'static');
+    assert.match(await page.locator('[data-map-pause]').innerText(),/Data Saver/);
+    await network({saveData:false});
+    assert.equal(await suggested(),'dynamic');
+    assert.ok(await page.locator('[data-map-pause]').isHidden());
+    const wrapped=await page.evaluate(()=>visibleTiles({w:390,h:844,lon:179.97,lat:36,s:420,sy:504,mid:420})
       .map(t=>t.x===0||t.x===t.n-1));
     assert.ok(wrapped.filter(Boolean).length>=2);
-    assert.match(await page.locator('[data-speed]').textContent(),/8.6 Mbps/);
     assert.equal(requests.length,0);
     png=Buffer.from(await page.evaluate(()=>{
       const c=document.createElement('canvas');
@@ -65,8 +73,8 @@ module.exports=async (browser,url)=>{
     assert.equal(requests.length,0);
     await move(135.75,35,420);
     await ready();
-    const high=await page.evaluate(()=>[stream.quality,stream.tiles[0].z,stream.tiles.length]);
-    assert.ok(high[0]===2&&high[2]<=18);
+    const high=await page.evaluate(()=>[stream.requestLimit,stream.tiles[0].z,stream.tiles.length]);
+    assert.ok(high[0]===4&&high[1]===9&&high[2]<=18);
     assert.equal(requests.length,high[2]*2);
     assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.roads.lines[1]&&t.terrain)));
     assert.ok(await page.locator('#tileCredits').isVisible());
@@ -84,9 +92,10 @@ module.exports=async (browser,url)=>{
     assert.ok(coverage.previous&&coverage.exact===0&&coverage.retained===coverage.wanted&&coverage.wanted>0);
     assert.ok(await page.locator('#tileCredits').isVisible());
     const started=requests.length;
+    await network({effectiveType:'slow-2g',downlink:.05,rtt:2000});
     await move(135.75001,35,840);
     await page.waitForFunction(()=>!world.moving);
-    assert.equal(requests.length,started,'tiny pan reissued active downloads');
+    assert.equal(requests.length,started,'network estimate or tiny pan reissued active downloads');
     release();hold=null;
     await ready();
     assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.roads&&t.terrain)));
@@ -132,8 +141,18 @@ module.exports=async (browser,url)=>{
     await move(135.75,35,420);
     await ready();
     await network({effectiveType:'3g',downlink:1.4});
-    await ready();
-    assert.ok(await page.evaluate(z=>stream.quality===1&&stream.tiles.length<=9&&stream.tiles[0].z<z,high[1]));
+    // Delay a sequence of replies. Only the request limit should change.
+    const limits=await page.evaluate(()=>{
+      const result=[];
+      for(const ms of [100,2400,2400,2400,2400,80,80]){
+        stream.recordDownload(ms);
+        world.draw();
+        result.push(stream.requestLimit);
+      }
+      return result;
+    });
+    assert.deepEqual(limits,[4,4,4,4,2,2,4]);
+    assert.ok(await page.evaluate(z=>stream.tiles[0].z===z&&stream.status==='High detail',high[1]));
     const count=requests.length;
     await network({saveData:true});
     await page.waitForFunction(()=>stream.status.includes('Data Saver'));
@@ -142,16 +161,20 @@ module.exports=async (browser,url)=>{
     assert.equal(requests.length,count);
     assert.ok(await page.locator('#tileCredits').isHidden());
     await network({saveData:false,downlink:.3,effectiveType:'2g'});
-    await page.waitForFunction(()=>stream.status.includes('Slow'));
-    assert.equal(requests.length,count);
+    await ready();
+    assert.ok(requests.length>count);
+    assert.ok(await page.evaluate(()=>stream.tiles.every(t=>t.roads&&t.terrain)));
+    const resumed=requests.length;
     await context.setOffline(true);
     await page.waitForFunction(()=>stream.status.includes('Offline'));
+    await move(-47,-23,420);
+    await page.waitForFunction(()=>!world.moving);
     await network({downlink:7,effectiveType:'4g'});
-    assert.equal(requests.length,count);
+    assert.equal(requests.length,resumed);
     fail=true;
     await context.setOffline(false);
     await page.waitForFunction(()=>stream.status.includes('retrying')&&!stream.running.size);
-    assert.ok(requests.length>count&&requests.length<=count+6);
+    assert.ok(requests.length>resumed&&requests.length<=resumed+6);
     await click('#world');
     const pin=await page.locator('.pininfo').textContent();
     await click('#layers');
@@ -169,7 +192,18 @@ module.exports=async (browser,url)=>{
     assert.equal(await page.evaluate(()=>db.settings.mapMode),'static');
     await click('#dock [data-action=guess]');
     await page.locator('#dock [data-action=next]').waitFor();
+    // A browser without the Network Information API must also get full detail.
+    fail=false;
+    await page.evaluate(()=>sessionStorage.setItem('noNetworkInfo','1'));
+    await page.reload();
+    await page.locator('#dock [data-action=next]').waitFor();
+    await click('#layers');
+    await click('[data-action=chooseMap]');
+    await click('[data-action=dynamic]');
+    await move(135.75,35,420);
+    await ready();
+    assert.ok(await page.evaluate(z=>!navigator.connection&&stream.tiles[0].z===z&&stream.tiles.every(t=>t.roads&&t.terrain),high[1]));
     assert.deepEqual(errors,[]);
-    console.log('TerraInstinct dynamic mode, bandwidth change, Save-Data, offline switch, provider outage and static recovery passed');
+    console.log('TerraInstinct full detail on low estimates, adaptive requests, Save-Data, offline switch, provider outage and static recovery passed');
   }finally{release?.();await context.close()}
 };

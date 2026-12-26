@@ -47,14 +47,23 @@ let db=initialState(),places=[],countries,world,heatmap,draft,activeDialog,activ
 const session=()=>db[db.mode],current=()=>places[session().ids[session().index]],result=()=>session().results[session().index];
 let stream,hintTimer;
 const inspiration='<p class="inspiration">Unlimited practice inspired by <a href="https://pinstinct.tomjwatson.com/" target="_blank" rel="noopener noreferrer">Pinstinct</a>.</p>';
-function speedText(){
-  const {speed,reason,quality}=stream.link();
-  const label=reason||(!speed?'Speed unavailable':quality===2?'Fast connection':'Limited bandwidth');
-  const rate=speed?`≈ ${Number(speed.toFixed(speed<1?2:1))} Mbps`:'';
-  return [rate,label].filter(Boolean).join(' · ');
+function updateMapChoices(){
+  const reason=stream.pauseReason;
+  const notice=modal.querySelector('[data-map-pause]');
+  if(!notice)return;
+  notice.hidden=!reason;
+  notice.textContent=reason?reason+'. Dynamic will use the built-in map for now.':'';
+  const choice=db.settings.mapMode||(reason?'static':'dynamic');
+  for(const option of modal.querySelectorAll('.mapOption')){
+    const selected=option.dataset.action===choice;
+    option.dataset.suggested=selected;
+    const badge=option.querySelector('.mapPick');
+    if(badge)badge.hidden=!selected;
+  }
 }
 function updateMapInfo(){
   const active=db.settings.mapMode==='dynamic';
+  const reason=stream.pauseReason;
   const roads=active&&stream.parts.some(t=>t.roads);
   const terrain=active&&stream.parts.some(t=>t.terrain);
   $('tileCredits').hidden=!roads&&!terrain;
@@ -64,7 +73,7 @@ function updateMapInfo(){
   $('layers').title='Map layers · '+(active?'Dynamic':'Static')+' · '+stream.status;
   // Leave fast tile hits silent. Show slower work beside the layer control.
   const hint=$('mapHint'),waiting=stream.status.endsWith('…');
-  const message=!active?'':stream.link().reason?stream.link().reason+' · built-in map':
+  const message=!active?'':reason?reason+' · built-in map':
     stream.status.includes('retrying')?stream.status:waiting?stream.status:'';
   clearTimeout(hintTimer);
   if(!message)hint.hidden=true;
@@ -73,26 +82,26 @@ function updateMapInfo(){
     if(waiting&&hint.hidden)hintTimer=setTimeout(showHint,350);else showHint();
   }
   if(roads&&$('toast').textContent==='Zoom in for more detail')$('toast').hidden=true;
-  for(const el of document.querySelectorAll('[data-action="streets"]'))el.hidden=!db.settings.roads||!!stream.link().reason;
+  for(const el of document.querySelectorAll('[data-action="streets"]'))el.hidden=!db.settings.roads||!!reason;
   if(stream.noWorker)for(const el of document.querySelectorAll('.buildings'))el.hidden=true;
-  for(const el of document.querySelectorAll('[data-speed]'))el.textContent=speedText();
+  if(modal.open)updateMapChoices();
   for(const el of document.querySelectorAll('[data-map-status]'))el.textContent=stream.status;
 }
 function chooseMap(){
   const mode=db.settings.mapMode;
-  const suggested=stream.link().quality===2?'dynamic':'static';
-  const option=(id,ic,title,detail)=>`<button class="mapOption" data-action="${id}" aria-pressed="${mode===id}" data-suggested="${(mode||suggested)===id}">
+  const option=(id,ic,title,detail)=>`<button class="mapOption" data-action="${id}" aria-pressed="${mode===id}">
     <span class="mapMark">${icon(ic)}</span>
-    <span><strong>${title}${mode===id?icon('check'):!mode&&suggested===id?'<span class="mapPick">Suggested</span>':''}</strong><small>${detail}</small></span>
+    <span><strong>${title}${mode===id?icon('check'):!mode?'<span class="mapPick" hidden>Suggested</span>':''}</strong><small>${detail}</small></span>
     ${icon('chevron-down')}</button>`;
-  show('maps','Choose your map',`<div class="linkReading">${icon('gauge')}<span data-speed>${speedText()}</span></div>
+  show('maps','Choose your map',`<p class="note" role="status" data-map-pause hidden></p>
     <div class="mapOptions">
     ${option('dynamic','route','Dynamic','Zoom from highways to streets and buildings. Uses mobile data or Wi-Fi.')}
     ${option('static','cloud-off','Static','Built-in map with optional main roads. Play offline after the first download.')}
     </div>
-    <p class="note">Dynamic mode requests visible map areas from OpenFreeMap and AWS. Your speed estimate stays on this device.</p>
+    <p class="note">Dynamic mode requests visible map areas from OpenFreeMap and AWS.</p>
     <p class="choiceFoot">${icon('layers')}Change anytime in Layers or Settings.</p>
     ${inspiration}`);
+  updateMapChoices();
 }
 function setMapMode(settings,mode){
   if(mode==='dynamic'&&!settings.triedDynamic){
@@ -104,7 +113,7 @@ function setMapMode(settings,mode){
 function applyMapMode(mode){
   setMapMode(db.settings,mode);
   closeModal();syncUI();save();
-  if(mode==='dynamic')toast(stream.link().reason||(world.s<24?'Zoom in for more detail':'Dynamic map enabled'));
+  if(mode==='dynamic')toast(stream.pauseReason||(world.s<24?'Zoom in for more detail':'Dynamic map enabled'));
 }
 function terrainCredits(){
   show('sources','Terrain credits',`<p>Shaded relief is calculated from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles on AWS</a>.</p>
@@ -296,12 +305,12 @@ function settings(){
   ${friendMode()?'':'<h3>Difficulty</h3>'+choice(LEVELS,photos?'photoDifficulty':'difficulty',1)}<p id="pool" class="note"></p>
   <h3>Map detail</h3>
   <div class="choices" id="mapSetting">${['dynamic','static'].map(m=>`<button data-map-choice="${m}" aria-pressed="${draft.mapMode===m}">${m==='dynamic'?'Dynamic':'Static'}</button>`).join('')}</div>
-  <p class="note" data-speed>${speedText()}</p>
-  <p class="note">Dynamic loads the viewed area from OpenFreeMap and AWS when your connection allows. Static uses the built-in map.</p>
+  <p class="note" role="status" data-map-pause hidden></p>
+  <p class="note">Dynamic loads the viewed area from OpenFreeMap and AWS. Static uses the built-in map.</p>
   <h3>Map & sound</h3><div id="layerSettings">${layerOptions(draft)}</div>${toggles(['sound'],draft)}
   <p id="warning" class="note warn" hidden></p>
   <div class="actions">${action('close','Cancel','secondary')}${action('apply','Save settings')}</div>`);
-  updateDraft();
+  updateMapChoices();updateDraft();
 }
 function changedSet(){
   if(friendMode())return false;
@@ -390,7 +399,7 @@ const actions={
       const mode=db.settings.mapMode==='dynamic'?'Dynamic':'Static';
       panel.innerHTML=`<button class="changeMap" data-action="chooseMap">
         <strong>${mode} map</strong>${icon('chevron-down')}
-        <span data-speed></span><span data-map-status></span></button>`+layerOptions(db.settings)+
+        <span data-map-status></span></button>`+layerOptions(db.settings)+
         (mode==='Dynamic'?`<button class="streets" data-action="streets">${icon('route')}${result()?'Streets near answer':world.pin?'Streets near pin':'Streets at map center'}</button>`:'');
       updateMapInfo();
     }

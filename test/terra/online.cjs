@@ -9,9 +9,6 @@ module.exports=async (browser,url)=>{
   page.on("requestfailed",req=>console.log(req.url(),req.failure()?.errorText));
   const shot=name=>page.screenshot({path:"proofs/online-"+name+".png"});
   try{
-    await page.addInitScript(()=>{
-      Object.defineProperty(navigator,"connection",{value:{downlink:9.8,effectiveType:"4g"}});
-    });
     await page.goto(url);
     await page.locator('[data-action="dynamic"]').waitFor();
     await page.evaluate(()=>document.fonts.ready);
