@@ -160,21 +160,39 @@ function drawBlocks(buffer,latitude,canvas){
   const metres=40075016.686*Math.cos(latitude*Math.PI/180)/16384;
   const shapes=[];
   vectorPaths(buffer,null,(extent,height,base,read)=>{
-    const path=new Path2D(),rings=[];
-    let ring,bottom=-Infinity;
-    read({
-      moveTo(x,y){ring=[];rings.push(ring);path.moveTo(x,y);ring.push([x,y])},
-      lineTo(x,y){if(!ring)throw Error('Bad footprint');path.lineTo(x,y);ring.push([x,y]);bottom=Math.max(bottom,y)},
-      closePath(){path.closePath()}
-    });
-    // Bound the projection so tall towers cannot obscure whole blocks.
+    // A single MVT feature can combine thousands of buildings. Split it
+    // into outer rings and their holes before constructing any canvas path.
+    // Huge combined paths make both parsing and rasterization very slow.
     const lift=m=>Math.min(60,Math.max(0,m||0)*.65)*extent/metres;
     const top=lift(height),floor=Math.min(top,lift(base));
-    shapes.push({rings,path,bottom,top,floor,scale:size/extent});
+    let shape,ring;
+    read({
+      moveTo(x,y){ring=[[x,y]]},
+      lineTo(x,y){if(!ring)throw Error('Bad footprint');ring.push([x,y])},
+      closePath(){
+        if(!ring||ring.length<3)return;
+        let [x,y]=ring[ring.length-1],area=0,bottom=y;
+        for(const [u,v] of ring){
+          area+=x*v-u*y;bottom=Math.max(bottom,v);x=u;y=v;
+        }
+        if(area>0){
+          shape={rings:[],bottom,top,floor,scale:size/extent};
+          shapes.push(shape);
+        }
+        if(shape&&area)shape.rings.push(ring);
+        ring=null;
+      }
+    });
   });
   console.log('worker parsed',shapes.length);
   shapes.sort((a,b)=>a.bottom-b.bottom||a.top-b.top);
-  for(const {rings,path,top,floor,scale} of shapes){
+  for(const {rings,top,floor,scale} of shapes){
+    const path=new Path2D();
+    for(const ring of rings){
+      path.moveTo(...ring[0]);
+      for(let i=1;i<ring.length;i++)path.lineTo(...ring[i]);
+      path.closePath();
+    }
     c.setTransform(scale,0,0,scale,0,0);
     if(top>floor){
       const light=new Path2D(),dark=new Path2D();

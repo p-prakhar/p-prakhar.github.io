@@ -31,14 +31,6 @@ module.exports=async (browser,url)=>{
       await page.waitForFunction(()=>!world.moving&&stream.key&&stream.tiles.length>0&&!stream.queue.length&&!stream.running.size,
         null,{timeout:30000});
       console.log('Loaded',name,await page.evaluate(()=>[stream.status,stream.drawing,stream.images.size,stream.tiles.map(x=>x.roads?.blocks?.byteLength)]));
-      if(name==='blocks')console.log('Probe block',await page.evaluate(()=>{
-        const t=stream.tiles.find(x=>x.roads?.blocks);
-        if(!t)return;
-        const start=performance.now();
-        let polygons=0;
-        vectorPaths(t.roads.blocks,null,(extent,height,base,read)=>{polygons++;read(new Path2D())});
-        return [polygons,performance.now()-start,navigator.serviceWorker.controller?.scriptURL];
-      }));
       await page.waitForFunction(()=>!stream.drawing);
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const details=await page.evaluate(()=>({

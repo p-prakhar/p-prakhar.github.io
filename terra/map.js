@@ -297,8 +297,12 @@ class World {
     const k=[.01,.02,.05,.1,.2,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,10000].filter(v=>v<ratio*92).pop();
     if(!k)return;
     const x=18,y=h-(this.w<=650&&h>465?166:11);
-    c.save();c.shadowColor='#001222';c.shadowBlur=4;c.fillStyle=c.strokeStyle='#e6f2ff';c.lineWidth=1.4;c.font='12px Mono';
-    c.fillText(k<1?Math.round(k*1000)+' m':k+' km',x,y-6);line(c,x,y,x+k/ratio,y);line(c,x,y,x,y-4);line(c,x+k/ratio,y,x+k/ratio,y-4);c.restore();
+    const label=k<1?Math.round(k*1000)+' m':k+' km';
+    c.save();c.font='12px Mono';
+    c.fillStyle='#061a2cce';c.beginPath();
+    c.roundRect(x-6,y-21,Math.max(k/ratio,c.measureText(label).width)+12,26,5);c.fill();
+    c.fillStyle=c.strokeStyle='#f2f8ff';c.lineWidth=1.4;
+    c.fillText(label,x,y-6);line(c,x,y,x+k/ratio,y);line(c,x,y,x,y-4);line(c,x+k/ratio,y,x+k/ratio,y-4);c.restore();
   }
   marker([x,y],color,small=false){
     const c=this.ctx;c.save();c.translate(x,y);

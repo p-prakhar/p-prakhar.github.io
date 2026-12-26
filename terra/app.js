@@ -73,7 +73,7 @@ function updateMapInfo(){
     if(waiting&&hint.hidden)hintTimer=setTimeout(showHint,350);else showHint();
   }
   if(roads&&$('toast').textContent==='Zoom in for more detail')$('toast').hidden=true;
-  for(const el of document.querySelectorAll('[data-action="streets"]'))el.hidden=!!stream.link().reason;
+  for(const el of document.querySelectorAll('[data-action="streets"]'))el.hidden=!db.settings.roads||!!stream.link().reason;
   for(const el of document.querySelectorAll('[data-speed]'))el.textContent=speedText();
   for(const el of document.querySelectorAll('[data-map-status]'))el.textContent=stream.status;
 }
@@ -390,7 +390,7 @@ const actions={
       panel.innerHTML=`<button class="changeMap" data-action="chooseMap">
         <strong>${mode} map</strong>${icon('chevron-down')}
         <span data-speed></span><span data-map-status></span></button>`+layerOptions(db.settings)+
-        (mode==='Dynamic'?`<button class="streets" data-action="streets">${icon('route')}Zoom to ${result()?'answer':world.pin?'pin':'center'} · streets</button>`:'');
+        (mode==='Dynamic'?`<button class="streets" data-action="streets">${icon('route')}${result()?'Streets near answer':world.pin?'Streets near pin':'Streets at map center'}</button>`:'');
       updateMapInfo();
     }
   },
@@ -442,7 +442,7 @@ document.addEventListener('change',e=>{
     if(sub)sub.hidden=!e.target.checked;
   }
   if(modal.open)draft[field]=e.target.checked;
-  else{db.settings[field]=e.target.checked;syncUI();save()}
+  else{db.settings[field]=e.target.checked;syncUI();updateMapInfo();save()}
 });
 document.addEventListener('keydown',e=>{
   if(!activated||modal.open||e.altKey||e.ctrlKey||e.metaKey)return;
