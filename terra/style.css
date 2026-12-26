@@ -438,10 +438,8 @@ nav{gap:clamp(12px,2.25vw,38px)}
   .picture #postcard .ic{width:21px;height:21px;padding:4px}
 }
 
-/* Map choice and connection readout */
-.linkReading,.choiceFoot{display:flex;align-items:center;gap:8px}
-.linkReading{margin:-3px 0 18px;font-size:.94rem;color:#c6dcec}
-.linkReading .ic{color:var(--mint)}
+/* Map choice */
+.choiceFoot{display:flex;align-items:center;gap:8px}
 .mapOptions{display:grid;gap:12px;margin-bottom:17px}
 .mapOption{display:grid;grid-template-columns:46px 1fr 16px;gap:14px;align-items:center;text-align:left;min-height:106px;padding:16px;border-radius:17px;background:#132c40;border:1px solid #426077}
 .mapOption[data-suggested=true]{background:linear-gradient(110deg,#153e41,#113140);border-color:#3a887c}

@@ -4,38 +4,11 @@ const mapSources={
   terrain:id=>'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+id+'.png'
 };
 
-// Use estimates the browser already has, or real downloads of this game's
-// assets. Zero-transfer entries include offline, memory and disk cache hits.
-function recentBandwidth(){
-  const rates=[];
-  for(const r of globalThis.performance?.getEntriesByType?.('resource')||[]){
-    const ms=r.responseEnd-r.requestStart;
-    if(r.requestStart>0&&r.transferSize>64000&&ms>=40&&r.name.startsWith(location.origin+'/terra/')){
-      rates.push(r.transferSize*.008/ms);
-    }
-  }
-  return rates.sort((a,b)=>a-b)[Math.floor(rates.length/2)]||0;
-}
-
-function mapConnection(net,online,rate=0){
-  const speed=net?.downlink>0?net.downlink:rate;
-  const type=net?.effectiveType;
-  let reason='';
-  if(!online)reason='Offline';
-  else if(net?.saveData)reason='Data Saver is on';
-  else if(type==='slow-2g'||type==='2g'||speed>0&&speed<.75)reason='Slow connection';
-  const quality=reason?0:type==='3g'||speed<4||net?.rtt>500?1:2;
-  return {quality,reason,speed:online?speed:0};
-}
-
 class MapStream {
   constructor(onStatus){
     this.onStatus=onStatus;
     this.net=navigator.connection;
-    this.speed=recentBandwidth();
-    this.rate=0;
-    this.measuredAt=Date.now();
-    this.slow=0;
+    this.timings=[];
     this.cache=new Map();
     this.parts=[];
     this.images=new Map();
@@ -46,12 +19,16 @@ class MapStream {
     this.blocked={};
     this.key='';
     this.status='';
+    let previous=this.pauseReason;
     this.wake=()=>{
+      // Browser estimates fluctuate during downloads. Only a change to
+      // offline or Data Saver should interrupt the queue or reset retries.
+      const reason=this.pauseReason;
+      if(previous===reason)return;
+      previous=reason;
       this.key='';
-      // A sample collected on the old connection is no longer useful.
-      this.speed=0;
-      this.slow=this.rate=0;
-      if(!this.link().quality)this.stop();
+      this.timings.length=0;
+      if(reason)this.stop();
       this.blocked={};this.failed.clear();
       this.view?.schedule();
       this.onStatus();
@@ -64,11 +41,19 @@ class MapStream {
       else this.view?.schedule();
     });
   }
-  link(){
-    const recent=Date.now()-this.measuredAt<60000;
-    const link=mapConnection(this.net,navigator.onLine!==false,recent?(this.rate||this.speed):0);
-    if(this.slow>=2&&link.quality>1)link.quality=1;
-    return link;
+  get pauseReason(){
+    if(navigator.onLine===false)return 'Offline';
+    return this.net?.saveData?'Data Saver is on':'';
+  }
+  recordDownload(ms){
+    this.timings.push({ms,at:performance.now()});
+    if(this.timings.length>5)this.timings.shift();
+  }
+  get requestLimit(){
+    // Four slow replies out of the last five reduce concurrency only.
+    // Always keep the same detail level and forget old delays after a pause.
+    const cutoff=performance.now()-30000;
+    return this.timings.filter(t=>t.at>cutoff&&t.ms>2200).length>=4?2:4;
   }
   stop(){
     this.key='';
@@ -89,7 +74,7 @@ class MapStream {
   }
   update(view){
     this.view=view;
-    const {quality,reason}=this.link(),{mapMode,terrain,roads,buildings}=view.layers;
+    const reason=this.pauseReason,{mapMode,terrain,roads,buildings}=view.layers;
     const idle=mapMode!=='dynamic'?'Built-in map':reason?reason+' · built-in map':
       !terrain&&!roads?'Turn on roads or terrain':view.s<24?'Zoom in for more detail':'';
     if(idle||document.hidden){
@@ -104,10 +89,10 @@ class MapStream {
     }
     // Follow the covered cells, not the camera's exact position. A small drag
     // should never restart a download. The same applies to a moving pinch.
-    const tiles=visibleTiles(view,quality,this.quality===quality?this.tiles[0]?.z:undefined);
-    const key=[quality,roads,terrain,buildings&&view.s>=16000,...tiles.map(t=>t.id).sort()].join('|');
+    const tiles=visibleTiles(view,this.tiles[0]?.z);
+    const key=[roads,terrain,buildings&&view.s>=16000,...tiles.map(t=>t.id).sort()].join('|');
     if(this.key===key)return;
-    this.key=key;this.quality=quality;this.tiles=tiles;
+    this.key=key;this.tiles=tiles;
     this.queue=[];
     clearTimeout(this.delay);clearTimeout(this.retry);
     const now=Date.now();
@@ -137,7 +122,7 @@ class MapStream {
     if(retry<Infinity)this.retryLater(retry);
     this.report();
     // A brief coalescing window bounds requests during a fast fly-to.
-    if(this.queue.length)this.delay=setTimeout(()=>this.pump(),quality===2?55:140);
+    if(this.queue.length)this.delay=setTimeout(()=>this.pump(),55);
   }
   parent(t,layer){
     for(let z=t.z-1;z>=5;z--){
@@ -224,13 +209,12 @@ class MapStream {
     const ready=this.parts.length>0;
     const failed=this.tiles.some(t=>['roads','terrain'].some(k=>this.view.layers[k]&&!t[k]&&
       (this.blocked[k]>Date.now()||this.failed.has(k+':'+t.id))));
-    const note=this.quality===2?'High detail':'Balanced detail';
     this.setStatus(this.queue.length||this.running.size?(ready?'Refining map…':'Loading details…'):
       failed?(ready?'Partial detail · retrying':'Built-in map · retrying'):
-      this.drawing&&this.view.layers.buildings&&this.view.layers.roads&&this.view.s>=16000?'Drawing buildings…':note);
+      this.drawing&&this.view.layers.buildings&&this.view.layers.roads&&this.view.s>=16000?'Drawing buildings…':'High detail');
   }
   pump(){
-    while(this.running.size<(this.quality===2?4:2)&&this.queue.length){
+    while(this.queue.length&&this.running.size<this.requestLimit){
       // After one failure, let a pending request confirm recovery before
       // opening more connections to that provider.
       const slot=this.queue.findIndex(({layer})=>
@@ -255,18 +239,9 @@ class MapStream {
       const buffer=await response.arrayBuffer();
       if(signal.aborted||buffer.byteLength>8*1024*1024)throw Error('Invalid tile');
       const elapsed=performance.now()-start;
-      // PNG length is the actual image payload. A compressed vector response
-      // may have a different byte count on the wire, so only time its latency.
-      if(layer==='terrain'&&buffer.byteLength>=24576&&elapsed>=80){
-        const rate=buffer.byteLength*.008/elapsed;
-        if(Date.now()-this.measuredAt>=60000)this.rate=0;
-        this.rate=this.rate ? .7*this.rate+.3*rate : rate;
-        this.measuredAt=Date.now();
-      }
-      if(elapsed>2200)this.slow++;
-      else if(elapsed>60)this.slow=Math.max(0,this.slow-1);
       const data=layer==='roads'?vectorPaths(buffer,tile):await reliefImage(buffer,tile);
       if(signal.aborted)throw Error('View changed');
+      this.recordDownload(elapsed);
       const target=this.tiles.find(t=>t.id===tile.id);
       if(target)target[layer]=data;
       this.cache.set(id,{id,tile:tileSpec(tile.z,tile.x,tile.y),data,at:performance.now()});

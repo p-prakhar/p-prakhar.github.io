@@ -9,13 +9,13 @@ function tileSpec(z,x,y){
   return {z,x,y,n,span,west:x*span-180,north:tileLatitude(y/n),south:tileLatitude((y+1)/n),id:z+'/'+x+'/'+y};
 }
 
-function visibleTiles(w,quality,previous){
+function visibleTiles(w,previous){
   const left=w.lon-w.w/(2*w.s),right=w.lon+w.w/(2*w.s);
   const top=tileRow(w.lat+w.mid/w.sy);
   const bottom=tileRow(Math.max(-60,w.lat+(w.mid-w.h)/w.sy));
   // Bound both mobile data use and allocation on very wide or polar views.
-  const target=Math.log2(w.s*360/(quality===2?252:465));
-  const budget=quality===2?18:9;
+  const target=Math.log2(w.s*360/252);
+  const budget=18;
   // Hysteresis stops a pinch near a level boundary flipping between two grids.
   const preferred=Math.abs(target-previous)<.62?previous:Math.round(target);
   for(let z=clamp(preferred,5,14);z>=5;z--){
